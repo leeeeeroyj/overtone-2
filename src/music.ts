@@ -25,6 +25,8 @@ export interface Song {
   form: Form;
   /** A chord per bar, looped: root (MIDI) and whether it's major. */
   chords: readonly (readonly [number, boolean])[];
+  /** The chords for a bar of the form, if they change partway (Stage V lifts to major). */
+  chordsFor?(bar: number): readonly (readonly [number, boolean])[];
   /** Plays sixteenth `step` (counted from the stage's start) at audio time `at`. */
   play(m: Mixer, step: number, at: number): void;
 }
@@ -37,7 +39,8 @@ export const formStep = (song: Song, step: number, loop = false) => (loop ? step
 
 /** The chord tones (root, third, fifth, MIDI) of a song's bar. */
 export function chordTones(song: Song, bar: number) {
-  const [r, major] = song.chords[((bar % song.chords.length) + song.chords.length) % song.chords.length];
+  const list = song.chordsFor?.(bar) ?? song.chords;
+  const [r, major] = list[((bar % list.length) + list.length) % list.length];
   return [r, r + (major ? 4 : 3), r + 7];
 }
 

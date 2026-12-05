@@ -22,7 +22,7 @@ await sleep(800);
 
 // ---- 4.1 Stage I: the form, the script, the drop. ----
 const form = await evaluate(`(async () => {
-  const { STAGES } = await import('/src/stages/1.ts'), { formBars } = await import('/src/stages/form.ts');
+  const { STAGES } = await import('/src/stages/index.ts'), { formBars } = await import('/src/stages/form.ts');
   return STAGES.map((st) => ({ name: st.name, secs: (formBars(st.song.form) * 4 * 60) / st.song.bpm }));
 })()`);
 check('every stage runs 2:00-2:30 before its boss', form.every((f) => f.secs >= 120 && f.secs <= 150), JSON.stringify(form));
@@ -160,16 +160,22 @@ const kill = await run(`
 check('a resonant kill pays x2 (10,000) plus 10,000 for no hit', kill.dead && kill.score === 20000, JSON.stringify(kill));
 check('  the band stops and the boss goes with a sound of its own', kill.quiet && kill.sound === 1 && kill.clearT === 0, JSON.stringify(kill));
 
-// The clear, in real time: the stinger and the panel, then (Stage I being the last there is) the title.
+// The clear, in real time: the stinger and the panel, then Stage II, carrying the run on.
 await run(`s.controls.read = () => (${NO_INPUT});`);
 await evaluate(`${G}.scene.resume('stage')`);
 await sleep(2200);
 const panel = await run(`return { clear: s.hud().clear, sting: s.sfx.played.get('stageClear') ?? 0 };`);
 await shot('2-clear');
 check('the clear panel lists the boss and the bonus, with its stinger', panel.sting === 1 && panel.clear?.stage === 'STAGE I CLEAR' && panel.clear.lines.length === 2, JSON.stringify(panel));
-await until(() => evaluate(`${G}.scene.isActive('title')`), 8000).catch(() => {});
-check('  then the title, with the next stage marked reached and the score as the high score',
-  (await evaluate(`${G}.scene.isActive('title') && localStorage.getItem('overtone-2-reached') === '1' && localStorage.getItem('overtone-2-hi') === '20000'`)));
+await until(() => evaluate(`${S}.run?.stage === 1`), 8000).catch(() => {});
+check('  then Stage II, marked reached, with the score carried on',
+  (await evaluate(`${S}.run?.stage === 1 && ${S}.score === 20000 && localStorage.getItem('overtone-2-reached') === '1'`)));
+// Leaving from Stage II's pause keeps the run's score as the high score.
+await tap('p');
+await sleep(150);
+await tap('Escape');
+await until(() => evaluate(`${G}.scene.isActive('title')`), 5000).catch(() => {});
+check('  and leaving it from the pause panel keeps that score as the high score', await evaluate(`${G}.scene.isActive('title') && localStorage.getItem('overtone-2-hi') === '20000'`));
 
 // ---- M4's other sounds: the boss opening, a game over's menu, an extra ship, pause and resume. ----
 await sleep(400);

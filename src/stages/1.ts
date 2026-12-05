@@ -1,10 +1,6 @@
+import { MAP } from '../config';
 import { SONG_1 } from '../songs/1';
-import type { Spawn, Stage } from './stage';
-
-const at = (kind: Exclude<Spawn['kind'], 'thumper' | 'stepper'>, y: number): Spawn => ({ kind, y });
-const chirp = (y: number) => at('chirp', y);
-const floor = (kind: 'thumper' | 'stepper'): Spawn => ({ kind, side: 'floor' });
-const ceil = (kind: 'thumper' | 'stepper'): Spawn => ({ kind, side: 'ceil' });
+import { at, ceil, chirp, floor, type Stage } from './stage';
 
 /**
  * Stage I, Oscillator. Spawns by bar of the song form (intro 0-3, verse 4-19, build 20-27, drop 28-43, break 44-51,
@@ -17,6 +13,7 @@ export const STAGE_1: Stage = {
   numeral: 'I',
   name: 'OSCILLATOR',
   song: SONG_1,
+  look: MAP,
   boss: 'THE TONE',
   spawns: {
     0: [chirp(80)], 2: [chirp(150)],
@@ -35,6 +32,3 @@ export const STAGE_1: Stage = {
     64: [chirp(120)], 66: [ceil('thumper'), at('ticker', 160)], 67: [chirp(150)], 68: [floor('stepper')],
   },
 };
-
-/** The stages in play order. M5 adds II-V. */
-export const STAGES: readonly Stage[] = [STAGE_1];

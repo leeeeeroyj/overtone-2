@@ -16,8 +16,8 @@ export class Spectrum {
   /** Each bar's analyser bins, first and last, and its treble tilt. */
   private readonly bins: [number, number][];
   private readonly tilt: number[];
-  /** Each bar's colour, along MAP.spectrum's stops. */
-  private readonly colors: number[];
+  /** Each bar's colour, along the look's spectrum stops. */
+  private colors: number[] = [];
   private readonly data: Uint8Array<ArrayBuffer> | undefined;
 
   constructor(private readonly analyser: AnalyserNode | undefined) {
@@ -31,9 +31,15 @@ export class Spectrum {
       const a = Math.round(hz(i) / binHz);
       return [a, Math.max(a, Math.round(hz(i + 1) / binHz) - 1)];
     });
-    this.colors = this.levels.map((_, i) => along(MAP.spectrum, i / (n - 1)));
+    this.setColors(MAP.spectrum);
     this.tilt = this.levels.map((_, i) => SPECTRUM.tilt * Math.log2(hz(i) / SPECTRUM.lo));
     if (analyser) this.data = new Uint8Array(analyser.frequencyBinCount);
+  }
+
+  /** Colours the bars along three stops, bass to treble. */
+  setColors(stops: readonly number[]) {
+    const n = this.levels.length;
+    this.colors = this.levels.map((_, i) => along(stops, i / (n - 1)));
   }
 
   update(dt: number) {

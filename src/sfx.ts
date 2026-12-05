@@ -192,6 +192,13 @@ export class Sfx {
     for (const m of this.chord()) for (const o of [24, 36]) this.tone('triangle', mf(m + o), mf(m + o), 1.6, 0.05, t + 0.9);
   }
 
+  /** Walls bursting open: a noise blast falling through a filter, and a low thud. */
+  burst() {
+    this.count('burst');
+    this.synth.noise(0.22 * FX_GAIN, 0.8, 'lowpass', 4000, undefined, 1, 200);
+    this.tone('sine', 90, 30, 0.6, 0.4);
+  }
+
   /** Pausing (two notes falling) or resuming (rising). */
   pause(on: boolean) {
     this.count('pause');

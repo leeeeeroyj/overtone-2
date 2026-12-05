@@ -18,8 +18,15 @@ const PHRASE = 4;
 export const REST_BAR = 3;
 export const phraseBar = (i: number) => (i < 1 ? -1 : (i - 1) % PHRASE);
 
+export interface Section {
+  name: SectionName;
+  /** The bar of the section, from 0, and the section's length in bars. */
+  i: number;
+  len: number;
+}
+
 /** The section bar `bar` falls in, and which bar of it (from 0). Past the end of the form it's the boss. */
-export function sectionAt(form: Form, bar: number): { name: SectionName; i: number; len: number } {
+export function sectionAt(form: Form, bar: number): Section {
   let b = Math.max(0, bar);
   for (const [name, len] of form) {
     if (b < len) return { name, i: b, len };

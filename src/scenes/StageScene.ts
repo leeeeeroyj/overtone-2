@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { BeatClock } from '../beat';
 import {
-  BOSS, CHARGE, CHIRP, CLEAR, COLORS, DEPTH, FOES, GUN, HEIGHT, MAP, PLAY, PLAYER_ANGLE, RENDER_SCALE, RESONANT_WINDOW, SCROLL,
-  SWEEP, TERRAIN, TOP, VOICE, WAKE, WAVES, WIDTH, type FoeKind, type Wave,
+  BOSS, CHARGE, CHIRP, CLEAR, COLORS, DEPTH, FOES, GUN, HEIGHT, PLAY, PLAYER_ANGLE, RENDER_SCALE, RESONANT_WINDOW, SCROLL,
+  SWEEP, TOP, VOICE, WAKE, WAVES, WIDTH, type FoeKind, type Look, type Wave,
 } from '../config';
 import { Controls, type ControlState, type Device } from '../controls';
 import { Effects } from '../effects';
-import { Tone } from '../entities/boss';
+import { makeBoss, type Boss } from '../entities/bosses';
+import { drawMachines, makeMachine, moveMachines, playheadSlots, type Machine } from '../entities/machines';
 import { Echo } from '../entities/echo';
 import { chirpFlock, fireFoe, ground, makeFoe, moveFoe, PART_OF, syncFoeImage, type Foe } from '../entities/foes';
 import { drawPickup, facetAt, makePickup, movePickup, touches, type Pickup } from '../entities/pickups';
@@ -18,10 +19,10 @@ import { firesAt, warnsAt } from '../parts';
 import { Sfx } from '../sfx';
 import { bakeSprites } from '../sprites';
 import { newRun, saveReached, type Run } from '../run';
-import { STAGES } from '../stages/1';
+import { STAGES } from '../stages';
 import { ARENA, ARENA_BARS } from '../stages/arena';
-import { formBars, sectionAt } from '../stages/form';
-import type { Spawn, Stage } from '../stages/stage';
+import { formBars, sectionAt, type Section } from '../stages/form';
+import { plainShape, type Spawn, type Stage } from '../stages/stage';
 import { restoreMute, Synth, toggleMute } from '../synth';
 import { Spectrum } from '../spectrum';
 import { Terrain } from '../terrain';
@@ -104,11 +105,18 @@ export class StageScene extends Phaser.Scene {
   arena!: boolean;
   run!: Run;
   stage!: Stage;
-  boss: Tone | undefined;
+  boss: Boss | undefined;
   paused!: boolean;
   /** Game over: the button chosen, and whether this run's score is a new high score. */
   choice!: number;
   newHi!: boolean;
+  /** The world's scroll: 1 forwards, -1 backwards (Stage III's drops). */
+  dir!: number;
+  /** Enemies that got past you (they come back while the world runs backwards), and the machines on the floor. */
+  escaped!: Spawn[];
+  machines!: Machine[];
+  /** The map's colours now. */
+  look!: Look;
   /** Seconds since the boss died (-1 before), and the bonus lines the clear panel shows. */
   clearT!: number;
   private clearLines!: string[];
@@ -117,7 +125,7 @@ export class StageScene extends Phaser.Scene {
   private nextExtra!: number;
   private nextDrop!: Pickup['kind'];
   private overAt = 0;
-  private forms!: Map<number, { killed: number; broken: boolean }>;
+  private forms!: Map<number, { killed: number; broken: boolean; sentBack?: boolean }>;
   private formId!: number;
   private controlState: ControlState | undefined;
   private device: Device = 'kbm';
@@ -147,9 +155,13 @@ export class StageScene extends Phaser.Scene {
     this.craft = { x: PLAY.startX, y: (TOP + HEIGHT) / 2, invuln: PLAY.respawn };
     this.echo = new Echo();
     this.echo.attach('front', this.craft);
-    this.voices = 0;
-    this.wave = 'saw';
-    this.level = 1;
+    this.voices = this.run.voices;
+    this.wave = this.run.wave;
+    this.level = this.run.level;
+    this.dir = 1;
+    this.escaped = [];
+    this.machines = [];
+    this.look = this.stage.look;
     this.score = this.run.score;
     this.hi = loadHi();
     this.ships = this.run.ships;
@@ -229,7 +241,7 @@ export class StageScene extends Phaser.Scene {
       section: sec.name === 'BOSS' ? this.stage.boss : sec.name, sectionBar: sec.i, sectionLen: sec.len,
       beatInBar: ((this.beat.beat % 4) + 4) % 4, over: this.over, wave: this.wave, level: this.level, voices: this.voices, arena: this.arena,
       paused: this.paused, device: this.device, choice: this.choice, ready: this.over && this.time.now > this.overAt, newHi: this.newHi,
-      eligible: this.eligible(), boss: b && !b.dead ? { name: this.stage.boss, health: Math.max(0, b.hp / BOSS.hp), open: b.open } : undefined,
+      eligible: this.eligible(), boss: b && !b.dead ? { name: this.stage.boss, health: Math.max(0, b.hp / b.maxHp), open: b.open } : undefined,
       clear: this.clearT >= CLEAR.boom ? { stage: `STAGE ${this.stage.numeral} CLEAR`, lines: this.clearLines } : undefined,
     };
   }
@@ -260,7 +272,8 @@ export class StageScene extends Phaser.Scene {
     if (s16 < this.lastStep || s16 > this.lastStep + 8) this.lastStep = s16 - 1;
     while (this.lastStep < s16) this.onStep(++this.lastStep);
 
-    this.scroll += SCROLL * dt;
+    this.scroll += SCROLL * this.dir * dt;
+    this.machines = moveMachines(this.machines, dt, this.dir);
     this.terrain.update(dt, this.scroll, this.beat.time);
     this.flyCraft(inp, dt);
     this.updateCharge(inp, dt);
@@ -285,18 +298,26 @@ export class StageScene extends Phaser.Scene {
     const bar = Math.floor(step / 16), i = step % 16;
     const fb = this.formBar(bar), sec = sectionAt(this.stage.song.form, fb);
     if (i === 0) {
+      this.dir = this.stage.reverse?.(sec) ? -1 : 1;
       if (this.scripted) for (const sp of (this.arena ? ARENA[fb % ARENA_BARS] : this.stage.spawns[fb]) ?? []) this.spawn(sp);
-      this.terrain.target = TERRAIN.amp[sec.name] ?? TERRAIN.amp.DROP;
-      if (sec.name === 'BOSS' && this.scripted && !this.boss) this.boss = new Tone(this, (bar - sec.i) * 16, (TOP + HEIGHT) / 2);
+      // Running backwards, what got past you comes back, one a bar.
+      if (this.scripted && this.dir < 0 && this.escaped.length) this.spawn(this.escaped.shift()!);
+      this.shapeTerrain(sec);
+      const look = this.stage.dropLook && (sec.name === 'DROP' || sec.name === 'BOSS') ? this.stage.dropLook : this.stage.look;
+      if (look !== this.look) this.spectrum.setColors((this.look = look).spectrum);
+      if (sec.name === 'BOSS' && this.scripted && !this.boss) this.boss = makeBoss(this.stage.boss, this, (bar - sec.i) * 16, (TOP + HEIGHT) / 2);
     }
     if (this.boss && !this.boss.dead) this.bossStep(step);
-    if (i % 4 === 0 && !REDUCED) for (const f of this.foes) if (f.kind === 'chirp') f.x -= CHIRP.beatHop;
+    if (i % 4 === 0 && !REDUCED) for (const f of this.foes) if (f.kind === 'chirp') f.x -= CHIRP.beatHop * (f.rev ? -1 : 1);
+    const lit = (k: number) => this.playheadAt(sec, k % 16);
     for (const f of this.foes) {
       const part = PART_OF[f.kind];
       if (!part) continue;
       const onScreen = f.x < WIDTH - 6 && f.x > 12 && f.age > this.beat.spb * 0.5;
-      if (onScreen && firesAt(part, i, bar)) this.enemyFire(f, i, step);
-      f.warn = onScreen && warnsAt(part, i, bar);
+      // A machine's turret fires as the step light reaches its slot; everything else on its part's steps.
+      const fires = f.seq !== undefined ? lit(i).includes(f.seq) : firesAt(part, i, bar);
+      if (onScreen && fires) this.enemyFire(f, i, step);
+      f.warn = onScreen && (f.seq !== undefined ? lit(i + 1).includes(f.seq) || lit(i + 2).includes(f.seq) : warnsAt(part, i, bar));
     }
     // A Sweeper's line goes solid after its dotted beat, and ends after the sweep.
     for (const w of this.sweeps) {
@@ -362,32 +383,64 @@ export class StageScene extends Phaser.Scene {
 
   /** The boss's sixteenth: its attacks, each with its part's sound, and the chime as its core opens. */
   private bossStep(step: number) {
-    const { shots, sweep, attacks, opened } = this.boss!.step(step, this.craft);
-    this.eshots.push(...shots);
-    if (sweep) this.sweeps.push(sweep);
-    for (const a of attacks) {
-      if (a === 'rings') this.sfx.thumper();
-      else if (a === 'needles') this.sfx.ticker();
-      else if (a === 'fan') this.sfx.clapper();
-      else if (a === 'throw') this.sfx.stepper((step % 16) - 12);
+    const { shots, sweeps, parts, opened } = this.boss!.step(step, this.craft);
+    // Nothing fires from inside the rock (a wall of squares stops at the floor and ceiling).
+    const t = this.terrain;
+    this.eshots.push(...shots.filter((e) => e.y > t.ceilY(e.x) && e.y < t.floorY(e.x)));
+    this.sweeps.push(...sweeps);
+    // One sound per part per step, however many emitters played it.
+    for (const part of new Set(parts.map((p) => p.part))) {
+      if (part === 'kick') this.sfx.thumper();
+      else if (part === 'hat') this.sfx.ticker();
+      else if (part === 'snare') this.sfx.clapper();
+      else if (part === 'arp') this.sfx.stepper((step % 16) - 12);
     }
     if (opened) this.sfx.bossOpen();
   }
 
+  /** The machines' step light: the slots it lights on sixteenth i (two a sixteenth when it runs double). */
+  playheadAt(sec: Section, i: number) {
+    return playheadSlots(this.stage.playhead?.(sec) ?? 1, i);
+  }
+
+  /** The floor and ceiling for the bar; a wall that jumps outwards bursts, shaking the screen. */
+  private shapeTerrain(sec: Section) {
+    const sh = (this.stage.shape ?? plainShape)(sec);
+    const t = this.terrain;
+    t.target = sh.amp;
+    t.insetTarget = sh.inset;
+    if (!sh.snap || sh.inset >= t.inset) return;
+    const from = t.inset;
+    t.inset = sh.inset;
+    for (let x = 8; x < WIDTH; x += 24) {
+      for (const y of [t.ceilY(x), t.floorY(x)]) this.effects.ring(x, y, 1, 30, 0.5);
+      this.grid.impulse(x, TOP + from, 120, 40);
+      this.grid.impulse(x, HEIGHT - from, 120, 40);
+    }
+    this.effects.shake(3, 0.4);
+    this.sfx.burst();
+  }
+
   // ---- Spawning ----
 
+  /** From the right, or (while the world runs backwards) from the left, flying the other way. */
   spawn(sp: Spawn) {
-    if (sp.kind === 'chirp' && 'y' in sp) {
+    const rev = this.dir < 0, edge = (pad: number) => (rev ? -pad : WIDTH + pad);
+    if (sp.kind === 'machine') {
+      const m = makeMachine(sp.turrets, sp.gap);
+      this.machines.push(m.deck);
+      for (const t of m.turrets) this.placeFoe('thumper', t.x, 'floor', undefined, { seq: t.seq });
+    } else if (sp.kind === 'chirp' && 'y' in sp) {
       const id = ++this.formId;
       this.forms.set(id, { killed: 0, broken: false });
-      this.foes.push(...chirpFlock(this, sp.y, id));
-    } else if ('side' in sp) this.placeFoe(sp.kind, WIDTH + 12, sp.side);
-    else this.placeFoe(sp.kind, WIDTH + (sp.kind === 'sweeper' ? 24 : 12), undefined, sp.y);
+      this.foes.push(...chirpFlock(this, sp.y, id, rev));
+    } else if ('side' in sp) this.placeFoe(sp.kind, edge(12), sp.side, undefined, { rev });
+    else this.placeFoe(sp.kind, edge(sp.kind === 'sweeper' ? 24 : 12), undefined, sp.y, { rev });
   }
 
   /** One enemy at x (a floor or ceiling one sits on the terrain). */
-  placeFoe(kind: FoeKind, x: number, side?: 'floor' | 'ceil', y = HEIGHT / 2) {
-    const f = makeFoe(this, kind, x, y, side ? { side } : {});
+  placeFoe(kind: FoeKind, x: number, side?: 'floor' | 'ceil', y = HEIGHT / 2, extra: Partial<Foe> = {}) {
+    const f = makeFoe(this, kind, x, y, { ...(side ? { side } : {}), ...extra });
     ground(f, this.terrain);
     this.foes.push(f);
     return f;
@@ -396,7 +449,7 @@ export class StageScene extends Phaser.Scene {
   /** Dev and tests: an empty field, no script, the charge let go, the Echo on the nose. */
   clearField() {
     for (const f of this.foes) f.img.destroy();
-    this.boss?.img.destroy();
+    this.boss?.destroy();
     this.boss = undefined;
     for (const p of this.pickups) p.img.destroy();
     this.foes = [];
@@ -460,7 +513,7 @@ export class StageScene extends Phaser.Scene {
     for (const f of this.foes) if (Math.hypot(f.x - e.x, f.y - e.y) < FOES[f.kind].r + 5) this.damage(f, PLAY.echoDps * dt);
     // Parked inside the boss's opened inner ring, it hurts the core.
     const b = this.boss;
-    if (b && b.open && Math.hypot(b.x - e.x, b.y - e.y) < BOSS.rings[0] * BOSS.open) this.damageBoss(PLAY.echoDps * dt);
+    if (b && b.open && Math.hypot(b.x - e.x, b.y - e.y) < b.park) this.damageBoss(PLAY.echoDps * dt);
   }
 
   /** CHARGE held fills a tier per beat; let go, a beam. */
@@ -597,6 +650,7 @@ export class StageScene extends Phaser.Scene {
     const b = this.boss;
     if (!b || b.dead) return;
     b.move(dt);
+    if (b.hazard(this.craft.x, this.craft.y, PLAY.craftR)) this.hit();
   }
 
   /** Only the open core takes damage. */
@@ -612,7 +666,7 @@ export class StageScene extends Phaser.Scene {
   private killBoss(resonant: boolean) {
     const b = this.boss!, c = this.craft;
     b.dead = true;
-    b.img.destroy();
+    b.destroy();
     const pts = BOSS.pts * (resonant ? 2 : 1);
     this.addScore(pts);
     this.clearLines = [`${this.stage.boss}  ${pts.toLocaleString('en')}${resonant ? '  RESONANT' : ''}`];
@@ -645,7 +699,7 @@ export class StageScene extends Phaser.Scene {
     if (this.clearT < CLEAR.panel) return false;
     const next = this.run.stage + 1;
     if (next < STAGES.length) {
-      this.scene.restart({ run: { ...this.run, stage: next, score: this.score, ships: this.ships } });
+      this.scene.restart({ run: { ...this.run, stage: next, score: this.score, ships: this.ships, wave: this.wave, level: this.level, voices: this.voices } });
     } else {
       saveReached(next);
       this.leave();
@@ -665,9 +719,17 @@ export class StageScene extends Phaser.Scene {
         this.hit();
         this.damage(f, PLAY.ramDamage);
       }
-      if (f.x < -30) {
+      // Off the far edge: the left, or the right for what flies or scrolls rightwards (machines queue off the right).
+      if (f.x < -30 || (f.x > WIDTH + 40 && (f.rev || this.dir < 0))) {
         f.dead = true;
         if (f.form) this.forms.get(f.form)!.broken = true;
+        // Remember what got past (not the Sweepers, which leave on their own, nor turrets), to send it back.
+        // A Chirp flock comes back as one flock, however many of it got past.
+        const fm = f.form ? this.forms.get(f.form)! : undefined;
+        if (this.stage.reverse && f.x < 0 && !f.rev && f.seq === undefined && f.kind !== 'sweeper' && !fm?.sentBack) {
+          if (fm) fm.sentBack = true;
+          this.escaped.push(f.side ? { kind: f.kind as 'thumper' | 'stepper', side: f.side } : { kind: f.kind, y: f.y0 });
+        }
       }
     }
     this.foes = this.foes.filter((f) => {
@@ -723,9 +785,9 @@ export class StageScene extends Phaser.Scene {
   private updatePickups(dt: number) {
     const c = this.craft;
     for (const p of this.pickups) {
-      movePickup(p, dt);
+      movePickup(p, dt, this.dir);
       if (touches(p, c.x, c.y)) this.take(p);
-      if (p.x < -14) p.dead = true;
+      if (p.x < -14 || p.x > WIDTH + 14) p.dead = true;
     }
     this.pickups = this.pickups.filter((p) => {
       if (p.dead) p.img.destroy();
@@ -874,11 +936,12 @@ export class StageScene extends Phaser.Scene {
     const env = REDUCED ? 0 : beat.env;
     const sec = this.hud().section;
     gfx.grid.clear();
-    this.grid.draw(gfx.grid, MAP.grid, sec === 'DROP' ? 0.3 : sec === 'BUILD' ? 0.25 : 0.2);
+    this.grid.draw(gfx.grid, this.look.grid, sec === 'DROP' ? 0.3 : sec === 'BUILD' ? 0.25 : 0.2);
     this.spectrum.draw(gfx.spectrum, this.terrain);
     gfx.terrain.clear();
     gfx.edge.clear();
-    this.terrain.draw(gfx.terrain, gfx.edge);
+    this.terrain.draw(gfx.terrain, gfx.edge, this.look);
+    this.drawMachines();
     for (const f of this.foes) syncFoeImage(f);
     gfx.boss.clear();
     if (this.boss && !this.boss.dead) this.boss.draw(gfx.boss, beat.time);
@@ -900,6 +963,14 @@ export class StageScene extends Phaser.Scene {
     // A soft glow: rings of light that fade outwards, swelling on the beat.
     if (echoShown) for (const [r, a] of [[8, 0.06], [6, 0.08], [4, 0.12]]) gfx.glow.fillStyle(0xfff0c8, a + env * 0.08).fillCircle(e.x, e.y, r + env * 2);
     this.drawCharge();
+  }
+
+  /** The machines, their step light where the beat is now. */
+  private drawMachines() {
+    if (!this.machines.length) return;
+    const s16 = Math.floor((this.beat.time / this.beat.spb) * 4);
+    const sec = sectionAt(this.stage.song.form, this.formBar(Math.floor(s16 / 16)));
+    drawMachines(this.gfx.terrain, this.machines, this.foes, this.terrain, this.look, this.playheadAt(sec, ((s16 % 16) + 16) % 16));
   }
 
   /**

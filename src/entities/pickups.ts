@@ -32,9 +32,9 @@ export function touches(p: Pickup, x: number, y: number) {
 }
 
 /** Drifts with the world, bobbing. */
-export function movePickup(p: Pickup, dt: number) {
+export function movePickup(p: Pickup, dt: number, dir = 1) {
   p.t += dt;
-  p.x -= PICKUP.drift * dt;
+  p.x -= PICKUP.drift * dir * dt;
   p.y += Math.sin(p.t * 2.5) * 5 * dt;
 }
 

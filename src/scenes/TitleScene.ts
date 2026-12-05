@@ -3,7 +3,7 @@ import { BPM, COLORS, FACING, PLAYER_ANGLE, RENDER_SCALE, SPRITES, TEXT, WIDTH }
 import { Controls } from '../controls';
 import { loadHi } from '../hi';
 import { loadReached, newRun } from '../run';
-import { STAGES } from '../stages/1';
+import { STAGES } from '../stages';
 import { label } from '../text';
 import { fitCamera } from '../view';
 

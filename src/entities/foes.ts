@@ -25,6 +25,10 @@ export interface Foe {
   side?: 'floor' | 'ceil';
   /** Chirps: the formation they belong to. */
   form?: number;
+  /** Flying the other way (in from the left, while the world scrolls backwards). */
+  rev?: boolean;
+  /** A machine's turret: the slot of the bar (0-15) its step light fires it on. */
+  seq?: number;
   img: Phaser.GameObjects.Image;
   dead?: boolean;
 }
@@ -33,20 +37,25 @@ export interface Foe {
 export interface Field {
   craft: { x: number; y: number };
   terrain: Terrain;
+  /** The world's scroll: 1 forwards, -1 backwards. */
+  dir: number;
 }
 
 export function makeFoe(scene: Phaser.Scene, kind: FoeKind, x: number, y: number, extra: Partial<Foe> = {}): Foe {
   const face = FACING[kind] ?? {};
   const img = scene.add.image(x, y, rim(kind)).setDepth(DEPTH.foes).setScale(FOES[kind].sc).setAngle(face.angle ?? 0);
   // Hanging from the ceiling mirrors it top to bottom on screen: a quarter-turned sprite flips across its own x.
-  const ceil = extra.side === 'ceil', turned = Math.abs(face.angle ?? 0) === 90;
-  img.setFlipY(!!face.flipY !== (ceil && !turned)).setFlipX(ceil && turned);
+  // Flying the other way, a quarter-turned sprite turns the other way; any other is mirrored left to right.
+  const ceil = extra.side === 'ceil', turned = Math.abs(face.angle ?? 0) === 90, rev = !!extra.rev;
+  if (rev && turned) img.setAngle(-(face.angle ?? 0));
+  img.setFlipY(!!face.flipY !== (ceil && !turned)).setFlipX((ceil && turned) !== (rev && turned) || (rev && !turned));
   return { kind, hp: FOES[kind].hp, x, y, y0: y, ph: 0, age: 0, hurt: 0, warn: false, img, ...extra };
 }
 
 /** A flock of Chirps, in a line from just off the right edge. */
-export function chirpFlock(scene: Phaser.Scene, y: number, form: number): Foe[] {
-  return Array.from({ length: 5 }, (_, n) => makeFoe(scene, 'chirp', WIDTH + 12 + n * CHIRP.gap, y, { ph: n * 0.7, form }));
+export function chirpFlock(scene: Phaser.Scene, y: number, form: number, rev = false): Foe[] {
+  return Array.from({ length: 5 }, (_, n) =>
+    makeFoe(scene, 'chirp', rev ? -12 - n * CHIRP.gap : WIDTH + 12 + n * CHIRP.gap, y, { ph: n * 0.7, form, rev }));
 }
 
 /** Sets a floor or ceiling enemy on the terrain. */
@@ -55,24 +64,24 @@ export function ground(f: Foe, terrain: Terrain) {
   else if (f.side === 'ceil') f.y = terrain.ceilY(f.x) + 7;
 }
 
-/** Each kind's flight. */
+/** Each kind's flight. Flyers going the other way mirror theirs; floor and ceiling ones move with the world. */
 export function moveFoe(f: Foe, dt: number, field: Field) {
-  const c = field.craft;
+  const c = field.craft, way = f.rev ? -1 : 1;
   switch (f.kind) {
     case 'chirp':
-      f.x -= CHIRP.speed * dt;
+      f.x -= CHIRP.speed * way * dt;
       f.y = f.y0 + CHIRP.wave * Math.sin(f.ph + f.age * CHIRP.rate);
       return;
     case 'ticker': {
       // Drifts towards your height, with a mosquito's wobble.
       const m = MOVE.ticker;
-      f.x -= m.speed * dt;
+      f.x -= m.speed * way * dt;
       f.y0 += Phaser.Math.Clamp(c.y - f.y0, -m.track * dt, m.track * dt);
       f.y = f.y0 + m.wobble * Math.sin(f.age * 7);
       return;
     }
     case 'clapper':
-      f.x -= MOVE.clapper.speed * dt;
+      f.x -= MOVE.clapper.speed * way * dt;
       f.y = f.y0 + MOVE.clapper.bob * Math.sin(f.age * 1.6);
       return;
     case 'sweeper': {
@@ -84,15 +93,15 @@ export function moveFoe(f: Foe, dt: number, field: Field) {
       return;
     }
     case 'stepper':
-      f.x -= (SCROLL + MOVE.stepper.walk) * dt;
+      f.x -= (SCROLL * field.dir + MOVE.stepper.walk * way) * dt;
       ground(f, field.terrain);
       return;
     case 'carrier':
-      f.x -= MOVE.carrier.speed * dt;
+      f.x -= MOVE.carrier.speed * way * dt;
       f.y = f.y0 + MOVE.carrier.bob * Math.sin(f.age * 1.2);
       return;
     default:
-      f.x -= SCROLL * dt;
+      f.x -= SCROLL * field.dir * dt;
       ground(f, field.terrain);
   }
 }

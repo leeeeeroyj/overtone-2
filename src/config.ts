@@ -227,7 +227,16 @@ export const SPECTRUM = { fft: 8192, pitch: 8, lo: 50, hi: 5000, tilt: 0.045, he
  * The map's colours, kept off the shots' (enemy pink-red, player pale cyan) and stepped in lightness, dark to bright:
  * grid, fill, spectrum, edge. The spectrum runs violet (bass) to blue to teal (treble). None of it carries information.
  */
-export const MAP = {
+/** A stage's map colours: the grid, the floor and ceiling's fill, the spectrum's three stops, the edge and its dots. */
+export interface Look {
+  grid: number;
+  fill: number;
+  spectrum: readonly [number, number, number];
+  edge: number;
+  dots: number;
+}
+
+export const MAP: Look = {
   grid: 0x6a4cff,
   fill: 0x0c0a1e,
   spectrum: [0x8a4dff, 0x3d7bff, 0x1fd6b4],
