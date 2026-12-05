@@ -1,0 +1,92 @@
+import type { BeatClock } from './beat';
+import { chordTones, mf, type Band } from './music';
+import type { Synth } from './synth';
+
+/** Sound effects sit just under full volume, above the music. */
+const FX_GAIN = 0.85;
+
+/**
+ * The game's sounds, in key on the chord that's playing. Kills and pickups land on the next sixteenth; anything
+ * you must react to (enemy fire, hits) sounds at once. `played` counts each sound, for the tests.
+ */
+export class Sfx {
+  readonly played = new Map<string, number>();
+
+  constructor(private readonly synth: Synth, private readonly band: Band, private readonly beat: BeatClock) {}
+
+  private count(name: string) {
+    this.played.set(name, (this.played.get(name) ?? 0) + 1);
+  }
+
+  /** The chord tones (MIDI) playing now. */
+  private chord() {
+    return chordTones(this.band.song, Math.floor(this.beat.beat / 4));
+  }
+
+  /** The next sixteenth on the audio clock, or now if the beat isn't locked to it. */
+  private next16() {
+    const now = this.synth.now, zero = this.beat.audioAt(0);
+    if (zero === undefined) return now;
+    const step = this.beat.spb / 4;
+    return zero + Math.ceil((now - zero) / step - 0.15) * step;
+  }
+
+  private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, at?: number, cutoff?: [number, number]) {
+    this.synth.voice(type, f0, f1, dur, vol * FX_GAIN, at, cutoff ? { cutoff } : {});
+  }
+
+  private hiss(vol: number, dur: number, filter: BiquadFilterType, freq: number, at?: number, q = 1) {
+    this.synth.noise(vol * FX_GAIN, dur, filter, freq, at, q);
+  }
+
+  /** Your note, soft and in key (every eighth while firing). */
+  note() {
+    this.count('note');
+    const f = mf(this.chord()[1] + 36);
+    this.tone('triangle', f, f, 0.05, 0.04);
+  }
+
+  /** A kill: the chord as a stab on the next sixteenth, bigger and lower for big ones. */
+  kill(big = false) {
+    this.count('kill');
+    const t = this.next16();
+    for (const m of this.chord()) this.tone('sawtooth', mf(m + (big ? 12 : 24)), mf(m + (big ? 12 : 24)), big ? 0.5 : 0.18, big ? 0.08 : 0.05, t, [3000, 500]);
+    if (big) this.tone('sine', 80, 35, 0.4, 0.5, t);
+  }
+
+  /** A hit that cost a Voice, a level or the Echo. */
+  hit() {
+    this.count('hit');
+    this.hiss(0.35, 0.25, 'lowpass', 1200);
+    this.tone('sawtooth', 220, 55, 0.3, 0.14);
+  }
+
+  /** A ship lost. */
+  death() {
+    this.count('death');
+    this.hiss(0.55, 0.9, 'lowpass', 900);
+    this.tone('sawtooth', 160, 30, 0.9, 0.22);
+  }
+
+  /** The kick part: a pitched thud on the chord's root. */
+  thumper() {
+    this.count('thumper');
+    const r = this.chord()[0];
+    this.tone('sine', mf(r), mf(r - 12), 0.35, 0.45);
+    this.tone('sine', 120, 50, 0.15, 0.4);
+  }
+
+  /** A whole formation: the chord rung in two octaves. */
+  chordBonus() {
+    this.count('chordBonus');
+    const t = this.next16();
+    for (const m of this.chord()) for (const o of [24, 36]) this.tone('triangle', mf(m + o), mf(m + o), 0.6, 0.06, t);
+  }
+
+  /** Something taken (the Echo back, a pickup): the chord rising. */
+  pickup() {
+    this.count('pickup');
+    const t = this.next16(), step = this.beat.spb / 8;
+    this.chord().forEach((m, k) => this.tone('square', mf(m + 36), mf(m + 36), 0.12, 0.07, t + k * step, [4000, 4000]));
+  }
+}

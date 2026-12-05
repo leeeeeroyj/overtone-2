@@ -6,27 +6,55 @@ This file is the resume point. Read **Status** first.
 
 ## Status
 
-**2026-12-04: M1 (skeleton) built and verified; waiting for the user to see it before the milestone's commit.**
+**2026-12-04: M2 (first playable) committed after two rounds of the user's play.**
+
+- **Feedback round 2 (user):**
+  - **Spectrum in the terrain:** the bars now rise from the screen's bottom edge inside the floor, mirrored from the top in the ceiling, and the terrain's edge cuts them off a pixel short. Nothing is drawn in the playing field. The range is 50 Hz–5 kHz with a 3 dB/octave tilt (measured: above 1.6 kHz the bars averaged under the cutoff, which left the right 40% of the screen flat). The bars use a fixed scale (`height` 40 px), because scaling to the local depth made them read as scattered dashes.
+  - **Pixel edges:** the floor and ceiling are drawn in whole design pixels: runs of columns as rects, with a joined, stepped edge, to match the sprites. Collision still uses the exact curve, which the drawn row matches to within half a pixel.
+  - **Room for the spectrum:** `TERRAIN.inset` 10 → 16, so the playing field is about 12 px shorter.
+  - **Grid:** squares 16 → 13 px.
+  - m2-test is now 35 checks: every spectrum rect inside the floor or ceiling, and the edge in whole pixels on the collision line. Mutation: floor bars allowed 6 px past the edge failed the check.
+
+- **Feedback round 1 (user):**
+  - **Facing:** Chirps and Tickers turn -90° to face the craft, and Thumpers flip, in play and in the title lineup (`FACING` in config). A ceiling Thumper flips back. A kill shatters from the turned pixels (`shatter` takes an angle; the craft's shatter now passes `PLAYER_ANGLE` too).
+  - **Spectrum:** v1's spectrum range returns as `spectrum.ts`: 52 segmented bars standing on the floor wave, read from an `AnalyserNode` on the synth's limiter, so it shows the sound actually playing. Peak caps are held, then fall. Under reduced motion, the bars ease and have no caps. Caps share the bars' dim blue, because pale caps read as the player's note shots.
+  - The test harness passes Vite's `--bypass-lock`, because Vite 8 refuses a second dev server for a project while the player's own is running.
+  - m2-test is now 33 checks: title and in-play facing, shards from turned pixels, the spectrum standing with the music and falling flat when muted. Mutations (spectrum ignoring the analyser, shatter ignoring the angle) each failed their check.
 
 - **Done:**
-  - Project files copied from v1 and renamed: `package.json` (overtone-2; phaser ^4.2.1, vite ^8.4.1, typescript ^7.0.2), `tsconfig.json`, `vite.config.ts`, `index.html` (own background and portrait notice).
-  - `src/main.ts` loads Michroma and Chakra Petch 400/600 with `FontFace` (2 s cap; 400 ms in attract). The woff2 files and both OFL texts are in `assets/fonts/`.
-  - `src/config.ts`, `text.ts`, `view.ts`, `attract.ts`.
-  - `TitleScene`: the name (OVERTONE in silk, 2 in signal), the tagline, the craft at 2×, and the band lined up beneath. Everything bobs on Stage I's tempo.
-  - `tools/cdp.mjs` (v1's, unchanged) and `tools/m1-test.mjs`.
+  - **2.1** `beat.ts` and `synth.ts` from v1 (mute key `overtone-2-muted`, plus a `detune` voice option); `music.ts` is a new sixteenth-step `Band` with a lookahead scheduler; `songs/1.ts` is Stage I's song in song form (A minor, Am F C G, 128 BPM).
+  - **2.2** `controls.ts`, `touch.ts` and `hi.ts` from v1 (key `overtone-2-hi`). `StageScene` adds flight, a note on every sixteenth, the Echo on the nose firing a SAW fan of three on every eighth, and `terrain.ts` (the waveform floor and ceiling, which bounce you back and cost a hit).
+  - **2.3** `parts.ts` (the fire table) and the Thumper: a ring aimed at you on steps 0 and 8, white for the half-beat before.
+  - **2.4** Chirp flocks of five, the CHORD bonus, score, extra ships, the hit ladder (Voice, level, Echo knocked loose, ship) and respawn in place. `sfx.ts` has seven sounds. Game over returns to the title.
+  - **2.5** `grid.ts` (the spring grid), `effects.ts` (pixel shatter, streaks, rings, popups, shake, with caps in `FX`) and `sprites.ts` (rimmed copies and pixel lists, baked at load).
+  - A minimal `HudScene` (score, HI, section and bar, beat lamp, ships, section banner, game over) and a start prompt on the title. The full HUD is M6.
+  - `stages/1.ts` holds M2's spawn script: Chirps and Thumpers over the 72-bar form, which loops until the boss arrives in M4.
 - **Verified:**
-  - `npm run build` is clean. The only warning is Phaser's 1.37 MB chunk, as in v1.
-  - `node tools/m1-test.mjs . <out>` passes 9/9: title runs, three font faces loaded, canvas 1664×912, 12 sprites at 16×16, craft turned and facing right, name in Michroma and tagline in Chakra Petch at 4×, craft moves, no page errors.
-  - Title screenshot looked at.
-  - `dist/` holds no home paths or dev handle.
-- **Bug found and fixed (Prove-It):**
-  - The chosen craft sprite is drawn nose-down, so the planned +90° turn pointed it backwards. The new check "narrow nose end on the right" failed first (left 14, right 26), then passed with `PLAYER_ANGLE = -90` in config.
-  - The concept sheet's mockup had the same flaw; corrected and republished.
-- **Test strengthened (code review mutation):**
-  - Deleting the Michroma face left m1 green, because `document.fonts.check()` is true for a family that was never added. The check now requires each face to be in `document.fonts` with status `loaded`; the same mutation now fails it.
-  - v1's m1-test has the same weakness. Not touched; it's outside this folder.
-- **Working tree:** everything uncommitted. The M1 commit waits for the user (B1).
-- **Next: M2 (first playable).** Start with 2.1, the beat clock and the Stage I loop.
+  - `npm run build` is clean.
+  - `node tools/m1-test.mjs . <out>` passes 9/9.
+  - `node tools/m2-test.mjs . <out>` passes 28/28: the clock stays locked through a 300 ms stall (one re-anchor, the kicks after it on the clock's beats); flight and fire on the sixteenths; the Echo's SAW on the eighths; the floor's bounce and hit; the fire table; a hand-driven clock for the Thumper's steps and white warning; CHORD and a broken flock; the hit ladder and respawn; the Echo knocked loose and taken back; all seven sounds played; grid displacement and shatter on a kill; enemy shots above every other layer; game over to title.
+  - Screenshots looked at.
+  - Frame time is in the ledger below.
+- **Bugs found and fixed:**
+  - A knocked-loose Echo drifted straight back onto the craft, so losing it cost nothing; four Echo hits in a row cost no ship. It's now flung 40 px ahead and can't be retaken for 0.6 s (`PLAY.echoKnock`, `PLAY.echoRegrab`), with a test.
+  - **Prove-It:** the music and the stage would have looped the form separately; after bar 72 the band would have played the "BOSS" section. The check "bar 72 is bar 0 again" failed first, then passed once both used one `formStep`.
+  - A scene field named `input` shadowed Phaser's `scene.input`, which the code style already warns against; renamed to `controlState`.
+  - The Echo's glow stayed on the game-over screen, and the SAW darts and the Echo's glow read as flat discs. All three were redrawn.
+- **Code review (five axes):**
+  - **Mutation step:** flipping the hit ladder's Echo condition failed 5 checks, and widening the warning window failed 2.
+  - **Simplified:** stage state is set only in `create`; an untyped `Object.assign(this, …)` became checked assignments; a dead `ships >= 0` check went; `placeFoe` adds the enemy it makes.
+  - **Security:** nothing new crosses a boundary; storage stays in try/catch.
+  - **Performance:** a steady 60 fps headless.
+- **Philosophy checklist on the first playable (1.7):**
+  - **Beginner within a minute:** likely. The intro has one flock, the first Thumper comes at bar 4, and two cheap hits come before a ship. The user's play decides.
+  - **Depth:** not yet. Resonant timing, Echo placement and facets arrive in M3.
+  - **Risk and reward:** only the Echo's contact damage so far; charge and Echo-out are M3.
+  - **Simple controls:** fly and fire.
+  - **Feels good:** in-key notes, chord-stab kills on the next sixteenth, CHORD, shatter and grid ripples. The user's ear and eye decide.
+  - **Fair failure:** every ring is warned for a half-beat, the edges bounce rather than kill, and respawn is in place.
+- **Next:** the user's round-3 notes (map colours, no beat pulse, a propulsion warp), then M3 (full roster), starting with 3.1, the rest of the band.
+
+**M1 (2026-12-04):** committed as `9c58eab`. The title, self-hosted fonts and the m1 test (9 checks). The chosen craft sprite is drawn nose-down, so `PLAYER_ANGLE = -90`. The m1 font check looks for each loaded face, because `document.fonts.check()` is true for a family that was never added.
 
 **Part A (2026-12-04):** done; review answered; the user gave the go-ahead for M1.
 
@@ -645,6 +673,21 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
   - Text style `resolution` ("Leave at zero for it to use the game resolution"; set to the camera zoom here): https://docs.phaser.io/api-documentation/typedef/types-gameobjects-text
   - `pixelArt` and `audio.noAudio`: https://docs.phaser.io/api-documentation/typedef/types-core
   - `FontFace.load()` and `document.fonts.add()`: https://developer.mozilla.org/en-US/docs/Web/API/FontFace/load and https://developer.mozilla.org/en-US/docs/Web/API/FontFaceSet/add
+- **2026-12-04: M2 sources** (source-driven-development).
+  - Checked in the installed `node_modules/phaser/types/phaser.d.ts` (4.2.1):
+    - `setTint(color).setTintMode(Phaser.TintModes.FILL)` for the white warning. Its own note: `setTintFill()` is "Deprecated method which does nothing" in Phaser 4.
+    - `Graphics` paths (`beginPath`, `moveTo`, `lineTo`, `strokePath`, `fillPath`);
+    - `setBlendMode(Phaser.BlendModes.ADD)` for glow;
+    - `textures.addCanvas` for the baked rimmed sprites;
+    - `cameras.main.shake`.
+  - Web Audio scheduling on the context clock: https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/currentTime
+  - Oscillator detune for the pad: https://developer.mozilla.org/en-US/docs/Web/API/OscillatorNode/detune
+- **2026-12-04: The spectrum reads a real `AnalyserNode`,** not v1's sine-driven bars. Its output is left unconnected, which MDN says works ("The node works even if the output is not connected"): https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode . `getByteFrequencyData` maps `minDecibels`–`maxDecibels` to 0–255: https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode/getByteFrequencyData . `fftSize` 8192 gives about 6 Hz bins, so the log-spaced low bars don't share bins.
+- **2026-12-04: The spectrum lives inside the floor and ceiling, and the terrain is drawn in whole pixels** (user, round 2). `TERRAIN.inset` went from 10 to 16 to give the bars room.
+- **2026-12-04: Enemy sprites turn to face the craft** (`FACING`), at the user's request after playing M2.
+- **2026-12-04: Entities live in screen coordinates.** Only the terrain's phase and the grid's offset use the scroll, as the concept sheet's mockup does. This replaces the planned `x - scroll` world model. Stage III's reversed scroll and Stage IV's long ship will add a world x where they need one.
+- **2026-12-04: Until M4 the 72-bar form loops,** for the stage and its music alike (`formStep`).
+- **2026-12-04: A knocked-loose Echo is flung 40 px ahead and can't be retaken for 0.6 s,** so losing it costs something.
 - **2026-12-04: The craft faces right with `PLAYER_ANGLE = -90`,** because the chosen sprite is drawn nose-down.
 - **2026-12-04: Review answers** (user).
   - **Sprites chosen:**
@@ -670,6 +713,14 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
   - **Mouse:** fire and charge only; no steering.
   - **Hit ladder:** a sent-out Echo counts as gone when a hit lands. Accepted as a fair risk.
 
+### Performance ledger
+
+| Date | Milestone | Scene | Mean frame | p95 | Where |
+|---|---|---|---|---|---|
+| 2026-12-04 | M2 | Stage I scripted, fire held, 360 frames | 16.6 ms | 16.7 ms | headless Chrome, SwiftShader (m2-test) |
+| 2026-12-04 | M2, with the spectrum | the same | 16.6 ms | 16.8 ms | the same |
+| 2026-12-04 | M2, spectrum in the terrain, pixel edges | the same | 16.7 ms | 16.8 ms | the same |
+
 ## Open questions
 
 None open. The review questions were answered on 2026-12-04 (Decisions).
@@ -689,3 +740,10 @@ None open. The review questions were answered on 2026-12-04 (Decisions).
   - **test-driven-development** (Prove-It) caught the backwards craft with a failing check before the fix. The m1 checks for new features were written after the code, not before.
   - **code-review-and-quality:** its mutation step found the empty font check (above). Nothing else needed changing on the five axes.
   - **context-engineering** prompted this Status entry. The resume checklist above needed no changes.
+- **M2 (2026-12-04):**
+  - **incremental-implementation** set the slices in the plan's order (clock and music, craft and terrain, fire table and Thumper, Chirps and sounds, the look), each typechecked before the next. A headless smoke run after 2.4 caught the free Echo early. It again wanted a commit per slice; not followed (CLAUDE.md).
+  - **test-driven-development:** Prove-It caught the split loop. Most m2 checks were written after the code, as in M1; the hand-driven clock check is the pattern to keep for M3's parts.
+  - **source-driven-development** found one real trap: `setTintFill()` is a silent no-op in Phaser 4, so a white flash written from Phaser 3 memory would never have shown. Citations are in Decisions.
+  - **code-review-and-quality:** its mutation step confirmed the ladder and warning checks bite. Reading the diff found the split loop and the untyped `Object.assign`.
+  - **debugging-and-error-recovery:** the one red check (the grid's calm baseline) was a test reset that left node velocities, not a grid fault; `SpringGrid.reset()` fixed it without loosening the threshold.
+  - **context-engineering** prompted this Status entry; M1's was condensed now that it's committed.

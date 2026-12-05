@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { ATTRACT } from './attract';
 import { COLORS, HEIGHT, RENDER_SCALE, WIDTH } from './config';
+import { HudScene } from './scenes/HudScene';
+import { StageScene } from './scenes/StageScene';
 import { TitleScene } from './scenes/TitleScene';
 
 /** Loads the self-hosted fonts (relative URLs, so they work under any base path). */
@@ -29,7 +31,7 @@ async function start() {
     // Attract mode: no input plugins (so no listeners, no preventDefault, no gamepad polling) and no audio context.
     input: ATTRACT ? { keyboard: false, mouse: false, touch: false, gamepad: false } : { gamepad: true, activePointers: 2 },
     audio: ATTRACT ? { noAudio: true } : {},
-    scene: [TitleScene],
+    scene: [TitleScene, StageScene, HudScene],
   });
   // Dev-only handle for poking at the running game from the console or a test script.
   if (import.meta.env.DEV) Object.assign(window, { __overtone2: game });

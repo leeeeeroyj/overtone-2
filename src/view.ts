@@ -6,3 +6,6 @@ export function fitCamera(scene: Phaser.Scene, zoom: number) {
   const w = (WIDTH * RENDER_SCALE) / zoom, h = (HEIGHT * RENDER_SCALE) / zoom;
   scene.cameras.main.setZoom(zoom).centerOn(w / 2, h / 2);
 }
+
+/** The player asked for less motion: no shake, flash or bounce, and a third of the particles. */
+export const REDUCED = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
