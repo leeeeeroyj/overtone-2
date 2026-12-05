@@ -1,0 +1,14 @@
+{
+  "player": {"subjects": ["starfighter", "fighter jet"], "picks": [1196843, 1196877, 1196883, 440106, 440107, 440110, 440112, 440123], "browse": 48, "chosen": 1196843},
+  "echo": {"subjects": ["energy orb", "electric orb", "light orb"], "picks": [415789, 415790, 415798, 403371, 403372, 403386, 403387, 716872], "browse": 32, "chosen": 403372},
+  "voice": {"subjects": ["drone", "space probe", "floating orb"], "picks": [378907, 378909, 378915, 378916, 1155839, 1155842, 1155855, 466689], "browse": 32, "chosen": 378907},
+  "patch": {"subjects": ["crystal chunk", "crystal cluster", "baguette-cut gem"], "picks": [312734, 312743, 312749, 312753, 312754, 49804, 49808, 49823], "browse": 32, "chosen": 312734},
+  "chirp": {"subjects": ["moth", "firefly", "luna moth"], "picks": [801689, 801692, 801695, 801703, 450804, 450806, 736483, 736494], "browse": 32, "chosen": 801689},
+  "ticker": {"subjects": ["mosquito", "dragonfly", "wasp"], "picks": [800829, 800830, 800832, 373518, 373521, 373522, 373530, 373532], "browse": 32, "chosen": 800829},
+  "thumper": {"subjects": ["loudspeaker", "cannon turret", "laser turret"], "picks": [733541, 733546, 733547, 733558, 733563, 733568, 189752, 699903], "browse": 32, "chosen": 699903},
+  "clapper": {"subjects": ["crab", "fiddler crab", "horseshoe crab"], "picks": [293838, 293842, 293847, 293848, 293854, 438503, 438513, 622150], "browse": 32, "chosen": 293847},
+  "sweeper": {"subjects": ["manta ray", "sky whale"], "picks": [754258, 754261, 754263, 754265, 754270, 754281, 754286, 754298], "browse": 48, "chosen": 754281},
+  "stepper": {"subjects": ["spider", "mech walker", "jumping spider"], "picks": [1164391, 1164393, 1164398, 767496, 767497, 767502, 767506, 767510], "browse": 32, "chosen": 1164393},
+  "carrier": {"subjects": ["space capsule", "satellite", "escape pod"], "picks": [1154206, 1154226, 1056017, 1056021, 1056027, 1056034, 1056041, 418315], "browse": 32, "chosen": 418315},
+  "core": {"subjects": ["cybernetic eye", "ai core", "elemental core"], "picks": [326585, 326586, 326590, 326593, 326600, 326605, 326613, 404454], "browse": 32, "chosen": 326613}
+}

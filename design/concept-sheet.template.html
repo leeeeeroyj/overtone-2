@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overtone 2 Concept Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Chakra+Petch:wght@400;600;700&family=Michroma&family=Tilt+Neon&display=swap">
+<style>
+/* VOICE  occasion: a game pitch, loud but exact, like a synth manufacturer's launch sheet
+   IDEA   a modular synth module's faceplate: brushed graphite, silkscreen labels, jacks, a patch cable per section
+   PICTURE the live mockup, as the module's display, at the game's real 416x228
+   COLOUR graphite plate, silkscreen white, one signal coral; cable yellow and cyan only as decoration
+   TYPE   display face chosen on the sheet (Michroma by default) + Chakra Petch for everything else
+   LAYOUT title and pitch across the top, display full width beneath, then panels in rows; one column under 600px */
+:root {
+  --plate: #17181c; --plate2: #202127; --edge: #34363e; --silk: #eeebe3; --dim: #a9a79f;
+  --signal: #ff5b3a; --cv: #ffd23f; --gate: #41d3ff;
+  --display: "Michroma", "Chakra Petch", system-ui, sans-serif;
+  --body: "Chakra Petch", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--plate); }
+body { margin: 0; background: var(--plate) repeating-linear-gradient(90deg, #ffffff03 0 1px, transparent 1px 3px); color: var(--silk); font: 16px/1.55 var(--body); overflow-x: clip; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 max(16px, 4vw) 48px; display: grid; gap: 56px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.4rem, 7vw, 4.6rem); line-height: 1.05; margin: 0; letter-spacing: -0.01em; }
+h1 .two { color: var(--signal); }
+h2 { font-family: var(--display); font-weight: 400; font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.1; margin: 0; text-wrap: balance; }
+h3 { font-size: 1.15rem; font-weight: 700; margin: 0; }
+p { margin: 0; }
+.muted { color: var(--dim); }
+.label { font-size: 0.875rem; font-weight: 700; color: var(--dim); }
+
+header.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 32px; align-items: end; padding-top: 40px; position: relative; }
+header.top .pitch { max-width: 62ch; margin-top: 14px; font-size: 1.15rem; color: var(--dim); }
+.screws { position: absolute; inset: 14px 0 auto; display: flex; justify-content: space-between; pointer-events: none; }
+.screws i { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #6a6c75, #2a2b31); box-shadow: inset 0 0 0 1px #0008; }
+.actions { display: grid; gap: 8px; justify-items: end; }
+button { font: 700 0.95rem var(--body); cursor: pointer; }
+button.primary { background: var(--signal); color: #160804; border: 0; padding: 12px 18px; min-height: 44px; border-radius: 3px; }
+button.primary:active { transform: translateY(1px); }
+button:focus-visible, canvas:focus-visible { outline: 2px solid var(--gate); outline-offset: 3px; }
+#copy-status { font-size: 0.875rem; color: var(--dim); min-height: 1.4em; }
+#picks-text { width: min(420px, 100%); height: 140px; background: var(--plate2); color: var(--silk); border: 1px solid var(--edge); font: 12px/1.4 monospace; }
+
+.section { display: grid; gap: 20px; }
+.section-head { display: grid; gap: 6px; max-width: 74ch; border-left: 3px solid var(--signal); padding-left: 14px; }
+.section-head.cv { border-color: var(--cv); }
+.section-head.gate { border-color: var(--gate); }
+
+.bezel { background: #050509; border: 1px solid var(--edge); border-radius: 6px; padding: clamp(6px, 1.4vw, 14px); box-shadow: inset 0 0 0 3px #0c0c10, 0 18px 50px -28px #000; }
+#screen { display: block; width: 100%; height: auto; aspect-ratio: 416 / 228; image-rendering: pixelated; touch-action: none; background: #04050a; }
+.controls { display: grid; gap: 10px; }
+.keys { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.keys > .label { min-width: 96px; }
+.key { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+kbd { font: 700 0.85rem var(--body); min-width: 26px; padding: 2px 6px; text-align: center; background: var(--plate2); border: 1px solid var(--edge); border-bottom-width: 3px; border-radius: 3px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--edge); border-radius: 3px; overflow: hidden; }
+.seg button { background: var(--plate2); color: var(--dim); border: 0; border-right: 1px solid var(--edge); padding: 6px 11px; min-height: 36px; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--silk); color: var(--plate); }
+.pad-status { font-size: 0.875rem; color: var(--dim); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 24px; }
+.notes div { display: grid; gap: 2px; align-content: start; }
+
+.phil { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0; border: 1px solid var(--edge); border-radius: 4px; background: var(--plate2); }
+.phil div { padding: 16px; border-right: 1px solid var(--edge); display: grid; gap: 6px; align-content: start; }
+.phil div:last-child { border-right: 0; }
+.phil strong { font-family: var(--display); font-weight: 400; font-size: 0.95rem; color: var(--cv); }
+
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 16px 32px; }
+.rules div { display: grid; gap: 4px; border-top: 1px solid var(--edge); padding-top: 12px; align-content: start; }
+.rules strong { font-weight: 700; color: var(--silk); font-size: 1.05rem; }
+
+.parts { display: grid; gap: 0; border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; }
+.part { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 108px minmax(0, 1.1fr) auto; gap: 8px 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--edge); background: var(--plate2); }
+.part:last-child { border-bottom: 0; }
+.part .who { display: grid; }
+.part .who b { font-size: 1.05rem; }
+.steps { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; max-width: 360px; }
+.steps i { aspect-ratio: 1; border: 1px solid #4a4c55; border-radius: 2px; }
+.steps i.beat { border-color: #8a8c95; }
+.steps i.on { background: var(--silk); border-color: var(--silk); }
+.steps i.tel { border: 1px dashed var(--silk); }
+.part canvas { width: 108px; height: 54px; image-rendering: pixelated; background: #050509; border: 1px solid var(--edge); }
+.hear { background: transparent; color: var(--silk); border: 1px solid var(--edge); border-radius: 3px; min-height: 44px; min-width: 44px; padding: 0 12px; }
+.hear:hover { border-color: var(--silk); }
+@media (max-width: 760px) {
+  .part { grid-template-columns: minmax(0, 1fr) auto; }
+  .part .steps, .part .desc { grid-column: 1 / -1; }
+  .part canvas { grid-row: 1; grid-column: 2; }
+  .part .hear { grid-column: 2; grid-row: 3; }
+}
+
+.form { display: flex; height: 44px; border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; }
+.form span { display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; border-right: 1px solid #0006; color: var(--plate); white-space: nowrap; overflow: hidden; }
+.form span:last-child { border-right: 0; }
+.form .in { background: #6d6f78; color: var(--silk); }
+.form .ve { background: #a9a79f; }
+.form .bu { background: repeating-linear-gradient(135deg, #eeebe3 0 6px, #c9c6bd 6px 12px); }
+.form .dr { background: var(--silk); }
+.form .br { background: #45474f; color: var(--silk); }
+.form .bo { background: var(--signal); }
+.stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; }
+.stage { background: var(--plate2); border: 1px solid var(--edge); border-radius: 4px; padding: 16px; display: grid; gap: 8px; align-content: start; position: relative; }
+.stage::before { content: ""; position: absolute; top: 12px; right: 12px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, #050509 40%, #8a8c95 42% 60%, #2a2b31 62%); }
+.stage .num { font-family: var(--display); color: var(--signal); font-size: 1.4rem; line-height: 1; }
+.stage .tk { font-size: 0.875rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+.stage dl { margin: 0; display: grid; gap: 6px; }
+.stage dt { font-size: 0.8rem; font-weight: 700; color: var(--cv); }
+.stage dd { margin: 0; font-size: 0.95rem; }
+
+.sound { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.sound ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
+.sound .deck { background: var(--plate2); border: 1px solid var(--edge); border-radius: 4px; padding: 16px; display: grid; gap: 12px; }
+.sound .deck .row { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) { .sound { grid-template-columns: 1fr; } }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.card { background: var(--plate2); border: 1px solid var(--edge); border-radius: 4px; padding: 16px; display: grid; gap: 12px; align-content: start; }
+.card-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.hero-sprite { width: 88px; height: 88px; image-rendering: pixelated; background: #050509; border: 1px solid var(--edge); border-radius: 3px; }
+.hero-sprite.turn { transform: rotate(-90deg); }
+.card-title { display: grid; gap: 4px; justify-items: start; }
+.chip { font-size: 0.8rem; font-weight: 700; color: var(--plate); background: var(--cv); padding: 1px 7px; border-radius: 2px; font-variant-numeric: tabular-nums; }
+.chip.ghost { background: transparent; color: var(--cv); border: 1px solid var(--cv); }
+.card p { font-size: 0.95rem; }
+.cands { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cand { padding: 0; aspect-ratio: 1; background: #050509; border: 1px solid var(--edge); border-radius: 3px; display: grid; place-items: center; min-height: 44px; }
+.cand img { width: 72%; height: 72%; image-rendering: pixelated; }
+.cand:hover { border-color: var(--dim); }
+.cand[aria-pressed="true"] { border-color: var(--silk); box-shadow: inset 0 0 0 2px var(--silk); }
+.meta { font-size: 0.8125rem; color: var(--dim); overflow-wrap: anywhere; }
+
+.lineage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.lineage div { background: var(--plate2); border: 1px solid var(--edge); border-radius: 4px; padding: 16px; display: grid; gap: 8px; align-content: start; }
+.lineage ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 0.95rem; }
+footer { border-top: 1px solid var(--edge); padding-top: 16px; font-size: 0.875rem; color: var(--dim); display: grid; gap: 6px; }
+footer a { color: var(--gate); }
+@media (max-width: 600px) { header.top { grid-template-columns: 1fr; } .actions { justify-items: start; } }
+@media (prefers-reduced-motion: reduce) { button.primary:active { transform: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="screws" aria-hidden="true"><i></i><i></i></div>
+    <div>
+      <p class="label">Concept sheet, draft 1</p>
+      <h1 id="title">Overtone <span class="two">2</span></h1>
+      <p class="pitch">Fly the signal through a giant synthesizer. Every enemy plays a part in the band, every shot keeps time, and every stage builds to a drop. Hold the charge, wait for the beat, let it ring.</p>
+    </div>
+    <div class="actions">
+      <button class="primary" id="copy-picks" type="button">Copy my picks</button>
+      <p id="copy-status" role="status"></p>
+      <textarea id="picks-text" hidden readonly aria-label="Your picks as JSON"></textarea>
+    </div>
+  </header>
+
+  <section class="section" aria-labelledby="screen-h">
+    <div class="section-head">
+      <h2 id="screen-h">The display</h2>
+      <p class="muted">Live mockup at the game's real resolution (416×228), drawn at 4×. It plays a demo until you click it and take over; after 20 s idle the demo comes back. Music starts on your first click (M mutes). It loops a 32-bar sketch of Stage I: intro, verse, build, drop, break. Bosses aren't in the mockup.</p>
+    </div>
+    <div class="bezel"><canvas id="screen" width="1664" height="912" tabindex="0" aria-label="Game mockup. Click, then fly with the arrow keys or WASD, fire with Z or Space, hold X to charge, press C for the Echo."></canvas></div>
+    <div class="controls">
+      <div class="keys" aria-label="Keyboard and mouse">
+        <span class="label">Keyboard</span>
+        <span class="key"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>WASD</kbd> fly</span>
+        <span class="key"><kbd>Z</kbd> <kbd>Space</kbd> or click: fire (hold)</span>
+        <span class="key"><kbd>X</kbd> or right-click: charge (hold, let go)</span>
+        <span class="key"><kbd>C</kbd> <kbd>Shift</kbd>: Echo out / back</span>
+        <span class="key"><kbd>P</kbd> pause</span>
+        <span class="key"><kbd>M</kbd> sound</span>
+      </div>
+      <div class="keys" aria-label="Controller">
+        <span class="label">Controller</span>
+        <span class="key"><kbd>L stick</kbd> <kbd>D-pad</kbd> fly</span>
+        <span class="key"><kbd>A</kbd> fire</span>
+        <span class="key"><kbd>X</kbd> <kbd>RT</kbd> charge</span>
+        <span class="key"><kbd>B</kbd> <kbd>RB</kbd> Echo</span>
+        <span class="key"><kbd>Start</kbd> pause</span>
+        <span class="key"><kbd>Y</kbd> sound</span>
+        <span class="pad-status" id="pad-status" role="status">No controller yet (they work only when this file is opened locally).</span>
+      </div>
+      <div class="keys" aria-label="Touch">
+        <span class="label">Touch</span>
+        <span class="key">Left thumb anywhere: a floating stick. Fire is automatic.</span>
+        <span class="key">Right thumb: CHARGE (hold) and ECHO (tap), over the bottom-right corner.</span>
+      </div>
+      <div class="keys" aria-label="Preview options">
+        <span class="label">Jump to</span>
+        <span class="seg" role="group" aria-label="Song section"><button type="button" data-jump="4">Verse</button><button type="button" data-jump="12">Build</button><button type="button" data-jump="16">Drop</button><button type="button" data-jump="24">Break</button></span>
+        <span class="label">Waveform</span>
+        <span class="seg" role="group" aria-label="Echo weapon"><button type="button" data-weapon="saw">Saw</button><button type="button" data-weapon="square">Square</button><button type="button" data-weapon="sine">Sine</button></span>
+        <span class="seg" role="group" aria-label="Weapon level"><button type="button" data-level="1">L1</button><button type="button" data-level="2">L2</button><button type="button" data-level="3">L3</button></span>
+      </div>
+      <div class="keys" aria-label="Look options">
+        <span class="label">Backdrop</span>
+        <span class="seg" role="group" aria-label="Backdrop"><button type="button" data-back="grid">Spring grid</button><button type="button" data-back="scope">Scope traces</button><button type="button" data-back="both">Both</button></span>
+        <span class="label">Title face</span>
+        <span class="seg" role="group" aria-label="Display font"><button type="button" data-font="Michroma">Michroma</button><button type="button" data-font="Audiowide">Audiowide</button><button type="button" data-font="Tilt Neon">Tilt Neon</button></span>
+      </div>
+    </div>
+    <div class="notes">
+      <div><span class="label">Top bar</span><span>Score and HI; the song section and bar; the beat lamp (four cells, the current one filled, the downbeat taller); your waveform glyph and level pips; Voices; ships.</span></div>
+      <div><span class="label">Readable first</span><span>Enemy shots are solid white with a dark outline and drawn on top of everything. Your shots are glow only. Each enemy's shot is its own shape. Hue is decoration.</span></div>
+      <div><span class="label">Warning</span><span>Anything about to fire turns white for the half-beat before. The Sweeper shows its line as dots for a whole beat. Arrivals show a chevron at the right edge a beat early.</span></div>
+      <div><span class="label">The look</span><span>Pixel sprites on a living stage: the grid springs from every blast and kick, enemies shatter into their own pixels, beams leave a wake.</span></div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="phil-h">
+    <div class="section-head cv"><h2 id="phil-h">Who it's for</h2></div>
+    <div class="phil">
+      <div><strong>A beginner</strong><span>Holds fire, keeps the Echo on the nose and flies away from the white shapes. Hits cost power before ships, and you come back where you fell.</span></div>
+      <div><strong>An expert</strong><span>Charges through the beat and lets go on it for resonant double points, parks the Echo inside a boss, and clears stages without a hit.</span></div>
+      <div><strong>Risk and reward</strong><span>Charging silences your gun. Sending the Echo out drops your shield. Waiting for the beat costs time a shot might take. Each pays back in points.</span></div>
+      <div><strong>What it forgives</strong><span>A Voice, then a weapon level, then the Echo go before a ship. Every attack warns a half-beat early. CONTINUE restarts the stage you're on.</span></div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="fire-h">
+    <div class="section-head"><h2 id="fire-h">The band: every enemy plays a part</h2><p class="muted">Each enemy's fire has its own shape, its own sound and its own place in the bar. You learn to read an attack by eye and by ear. The strips show the sixteen steps of a bar; the taller borders are the beats.</p></div>
+    <div class="parts" id="parts"></div>
+  </section>
+
+  <section class="section" aria-labelledby="stages-h">
+    <div class="section-head gate"><h2 id="stages-h">Five stages, five songs</h2><p class="muted">Each stage is a module of the synthesizer and a song of about 2½ minutes, built round one idea that changes how you fly, then a boss. A full run is about 15 minutes.</p></div>
+    <div class="form" aria-label="Song form of a stage: intro 4 bars, verse 16, build 8, drop 16, break 8, build 4, drop 16, then the boss">
+      <span class="in" style="flex:4">Intro</span><span class="ve" style="flex:16">Verse</span><span class="bu" style="flex:8">Build</span><span class="dr" style="flex:16">Drop: the set piece</span><span class="br" style="flex:8">Break</span><span class="bu" style="flex:4"></span><span class="dr" style="flex:16">Drop</span><span class="bo" style="flex:16">Boss</span>
+    </div>
+    <div class="stages" id="stages"></div>
+    <div class="rules">
+      <div><strong>Bosses play a duet</strong><span>Every boss repeats a four-bar phrase: three bars of call, each attack warned, then one bar of rest when the band drops to the kick and its core opens. Answer in the rest. Halfway down, the phrase changes.</span></div>
+      <div><strong>The drop</strong><span>The build tightens (a snare roll, a rising filter, the kick drops out) so you feel the set piece coming. The drop is where each stage's idea hits hardest.</span></div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="rules-h">
+    <div class="section-head cv"><h2 id="rules-h">How it plays</h2></div>
+    <div class="rules">
+      <div><strong>Fire</strong><span>Hold it. Notes stream from your nose on every sixteenth, and the Echo fires your waveform on every eighth. On touch it fires by itself.</span></div>
+      <div><strong>Charge</strong><span>Hold it and your gun stops. A ring of three arcs fills one per beat. Let go for a beam that pierces everything and wipes the shots in its path.</span></div>
+      <div><strong>Resonant</strong><span>Let go at two or three arcs within 0.09 s of a beat (the ring turns solid white): the beam is half as wide and strong again, and every kill pays double.</span></div>
+      <div><strong>Echo</strong><span>Rides on your nose or tail, blocks shots and hurts what it touches. Press ECHO to send it ahead; it hovers there firing until you call it back. It attaches to whichever end it touches.</span></div>
+      <div><strong>Patch</strong><span>Carriers drop it. Three facets in a column, SAW, SQUARE and SINE, each showing its waveform. The facet level with your craft is outlined; fly into it to take that one. Your own waveform again levels it up, to 3.</span></div>
+      <div><strong>Voices</strong><span>Up to two, above and below you. They fire with you and block shots. Carriers drop them in turn with Patches.</span></div>
+      <div><strong>Hits</strong><span>A shot, an enemy, the floor or the ceiling. It costs a Voice, then a weapon level, then knocks the Echo loose (fly into it to get it back). With none of those left (or the Echo sent out), you lose a ship and respawn on the spot, blinking for 2 s.</span></div>
+      <div><strong>Score</strong><span>Points per kill; resonant kills pay double; a CHORD (all five of a Chirp flock) pays 1,000; a stage without a hit pays a bonus. 3 ships, one more every 50,000.</span></div>
+      <div><strong>Continue</strong><span>Game over offers CONTINUE (this stage, score to zero) or TITLE. The title lists every stage you've reached. Only a run from Stage I with no continue can set the high score.</span></div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="sound-h">
+    <div class="section-head gate"><h2 id="sound-h">Sound and music</h2></div>
+    <div class="sound">
+      <ul>
+        <li><b>Trance and EDM,</b> live-synthesised. Minor keys, 128 BPM rising to 140; the finale lifts into a major key.</li>
+        <li><b>Song form per stage:</b> intro (kick and hats), verse (offbeat bass and arpeggio), build (filter rises, snare roll, kick drops out), drop (detuned supersaw pad, rolling bass, everything), break.</li>
+        <li><b>The enemies are the band:</b> kick, hi-hat, snare, bass and arpeggio. Their fire sounds in key, on their beats, over the music.</li>
+        <li><b>You:</b> your notes tick in key; kills land as chord stabs on the next sixteenth; a resonant release rings a bell over the chord.</li>
+        <li><b>Also:</b> a title theme (Stage I's arpeggio, slow and spacious), stingers for stage clear (riser into a chord), game over (the filter closing) and a new high score.</li>
+        <li><b>One sound switch:</b> M or the speaker icon, kept in your browser.</li>
+      </ul>
+      <div class="deck">
+        <span class="label">Listen</span>
+        <div class="row"><button class="hear" type="button" id="music-btn">Start the Stage I loop</button><button class="hear" type="button" id="mute-btn" aria-pressed="false">Sound on</button></div>
+        <span class="muted">Each part's own sound is beside it in the band above. In the mockup, Jump to Build and then Drop to hear the song form.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="craft-h">
+    <div class="section-head cv"><h2 id="craft-h">Your craft and kit</h2><p class="muted">Pick a candidate for each. The craft is turned a quarter to fly right in the game.</p></div>
+    <div class="grid" id="craft-grid"></div>
+  </section>
+
+  <section class="section" aria-labelledby="band-h">
+    <div class="section-head"><h2 id="band-h">The ensemble</h2><p class="muted">Every enemy is a distinct silhouette, so none is told apart by colour. Pick one per role; the mockup uses your picks.</p></div>
+    <div class="grid" id="band-grid"></div>
+  </section>
+
+  <section class="section" aria-labelledby="lineage-h">
+    <div class="section-head gate"><h2 id="lineage-h">What changed</h2><p class="muted">Overtone 2 borrows mechanics from Irem's <em>R-Type</em> and revises Overtone. The name, setting, characters, stages, art and music are its own.</p></div>
+    <div class="lineage">
+      <div><span class="label">From R-Type</span><ul>
+        <li>A pod that's shield, weapon and position puzzle (the Echo)</li>
+        <li>A charge beam that costs you your gun (Charge)</li>
+        <li>Satellite bits (Voices) and a weapon crystal (Patch)</li>
+        <li>Stages built round one set piece, ending in a big boss</li>
+      </ul></div>
+      <div><span class="label">Kept from Overtone</span><ul>
+        <li>The beat clock locked to the music, and the resonant release</li>
+        <li>Hits cost power before ships</li>
+        <li>The white half-beat warning and the edge chevron</li>
+        <li>Every sound in key, live-synthesised</li>
+      </ul></div>
+      <div><span class="label">Changed</span><ul>
+        <li>Three 80-bar movements became five short songs with a set piece each</li>
+        <li>One diamond for all enemy fire became five shapes on five beats</li>
+        <li>The crystal's timed cycle became three facets you choose by height</li>
+        <li>Harmonics became Voices; the effects became a living grid and pixel shatter</li>
+      </ul></div>
+      <div><span class="label">Not doing</span><ul>
+        <li>The Harmony multiplier (resonance is the one scoring skill)</li>
+        <li>The encore loop; speed pickups; checkpoint rollback</li>
+        <li>Separate CONTINUE and RETRY rules</li>
+        <li>Bloom shaders, sprite stacking, co-op, cutscenes</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Sprites: CC0 <a href="https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m">Angais/pixel-art-atlas-1.4m</a> (AI-generated), found with <a href="https://huggingface.co/spaces/cfahlgren1/pixel-search">Pixel Search</a>. Fonts: Michroma, Audiowide, Tilt Neon and Chakra Petch (SIL Open Font License). Sound: synthesised live in the page.</p>
+    <p>Inspired by Irem's <em>R-Type</em>; not affiliated with or endorsed by its rights holders.</p>
+  </footer>
+</div>
+
+<script>
+{
+const SPRITES = /*SPRITES*/{};
+const KEY = "overtone2";
+
+const CRAFT = [
+  { slot: "player", name: "The Lead", turn: true, text: "Your craft, the lead voice. It flies nose-right. Pick the one that reads best at 1×, the size it plays at." },
+  { slot: "echo", name: "Echo", pts: "can't be hit", ghost: true, text: "The orb on your nose or tail. Blocks shots, hurts what it touches, fires your waveform. Send it ahead and it hovers there firing until you call it back." },
+  { slot: "voice", name: "Voice", pts: "up to 2", ghost: true, text: "A satellite above or below you, drawn at 12 px. It fires with you and blocks shots. The first thing a hit costs." },
+  { slot: "patch", name: "Patch", pts: "pickup", ghost: true, text: "The crystal at the heart of the pickup, with SAW, SQUARE and SINE facets beside it. Fly into the facet you want." },
+];
+const BAND = [
+  { slot: "chirp", name: "Chirp", pts: "100", text: "The pad. Flies in fives, swaying and surging on each beat. Never fires. Shoot all five for a CHORD: 1,000." },
+  { slot: "ticker", name: "Ticker", pts: "150", text: "The hi-hat. Darts in and hovers. On the off-beats of 1 and 3 it spits three needles at you." },
+  { slot: "thumper", name: "Thumper", pts: "200", text: "The kick. A speaker on the floor or the ceiling. On beats 1 and 3 it booms a big, slow, hollow ring at you." },
+  { slot: "clapper", name: "Clapper", pts: "250", text: "The snare. Swims in and holds. On beats 2 and 4 it claps a fan of four squares." },
+  { slot: "sweeper", name: "Sweeper", pts: "400", text: "The bass. A big slow manta, drawn at 2×. Every other bar it dots a line for a beat, then sweeps a solid line along it." },
+  { slot: "stepper", name: "Stepper", pts: "200", text: "The arpeggio. Walks the floor or ceiling, hopping on the beat. On beat 4 it throws a rising run of three triangles." },
+  { slot: "carrier", name: "Carrier", pts: "300", text: "Drifts through and never fires. Destroy it for a Patch or a Voice, in turn." },
+  { slot: "core", name: "Boss core", text: "The eye at the heart of every boss, drawn at 2×. It opens only in the rest bar of the boss's phrase." },
+];
+const PARTS = [
+  { part: "Kick", foe: "Thumper", steps: [0, 8], shape: "ring", desc: "A hollow ring, big and slow, aimed at you" },
+  { part: "Hi-hat", foe: "Ticker", steps: [2, 10], shape: "needle", desc: "Three thin needles in a line, fast, aimed" },
+  { part: "Snare", foe: "Clapper", steps: [4, 12], shape: "square", desc: "A fan of four small squares" },
+  { part: "Bass", foe: "Sweeper", steps: [4, 5, 6, 7, 8, 9, 10, 11], tel: [0, 1, 2, 3], shape: "line", desc: "A dotted line for a beat, then a solid line that sweeps" },
+  { part: "Arpeggio", foe: "Stepper", steps: [12, 13, 14], shape: "tri", desc: "A rising run of three triangles that arc" },
+];
+const STAGES = [
+  { n: "I", name: "Oscillator", tk: "128 BPM · A minor", idea: "Open space. The floor and ceiling are one slow waveform, and the band's parts arrive one at a time so you learn each by ear.", drop: "The waveform swings hard with the kick; thread it.", boss: "The Tone: a core inside four turning oscillator rings." },
+  { n: "II", name: "Filter", tk: "132 BPM · D minor", idea: "A cave that closes in as the filter sweeps down through the build.", drop: "The walls burst open and the whole band floods in.", boss: "Resonance: a notch that sweeps the cave; find the gap." },
+  { n: "III", name: "Delay", tk: "136 BPM · F minor", idea: "What you let past comes back.", drop: "The scroll reverses and the enemies you missed return as echoes. Put the Echo on your tail.", boss: "The Repeater: copies of itself that fire a beat behind." },
+  { n: "IV", name: "Sequencer", tk: "140 BPM · C minor", idea: "One machine longer than the screen; you fly along its hull. A light steps along it, and each turret fires as the light reaches it.", drop: "The playhead doubles speed.", boss: "The Playhead, the machine's own core." },
+  { n: "V", name: "Master", tk: "140 BPM · E minor to E major", idea: "Every part from every stage, in the mix at once.", drop: "The key lifts to major.", boss: "The Mixer: faders rise and fall like crushing columns, and its core plays all five parts in turn." },
+];
+
+// ---- Picks, remembered per viewer where storage allows ----
+const picks = {};
+for (const slot in SPRITES) picks[slot] = SPRITES[slot][0]?.id;
+const opts = { backdrop: "grid", font: "Michroma" };
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY + "-picks") || "{}");
+  for (const slot in saved) if (SPRITES[slot]?.some((s) => s.id === saved[slot])) picks[slot] = saved[slot];
+  const o = JSON.parse(localStorage.getItem(KEY + "-opts") || "{}");
+  if (["grid", "scope", "both"].includes(o.backdrop)) opts.backdrop = o.backdrop;
+  if (["Michroma", "Audiowide", "Tilt Neon"].includes(o.font)) opts.font = o.font;
+} catch (e) {}
+function save() { try { localStorage.setItem(KEY + "-picks", JSON.stringify(picks)); localStorage.setItem(KEY + "-opts", JSON.stringify(opts)); } catch (e) {} }
+
+// Each candidate image, with a white silhouette, a quarter-turned copy (the chosen craft is drawn nose-down; this turns it nose-right), a flipped copy and its pixels.
+const IM = {};
+function mk(f) { const c = document.createElement("canvas"); c.width = c.height = 16; f(c.getContext("2d")); return c; }
+for (const slot in SPRITES) for (const s of SPRITES[slot]) {
+  const img = new Image(), o = { img, ready: false };
+  IM[s.id] = o;
+  img.onload = () => {
+    const white = (src) => mk((g) => { g.drawImage(src, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#fff"; g.fillRect(0, 0, 16, 16); });
+    o.base = mk((g) => g.drawImage(img, 0, 0));
+    o.rot = mk((g) => { g.translate(0, 16); g.rotate(-Math.PI / 2); g.drawImage(img, 0, 0); });
+    o.flip = mk((g) => { g.translate(0, 16); g.scale(1, -1); g.drawImage(img, 0, 0); });
+    o.baseW = white(o.base); o.rotW = white(o.rot); o.flipW = white(o.flip);
+    const d = o.base.getContext("2d").getImageData(0, 0, 16, 16).data;
+    o.px = [];
+    for (let i = 0; i < 256; i++) if (d[i * 4 + 3] > 128) o.px.push([i % 16, i >> 4, `rgb(${d[i * 4]},${d[i * 4 + 1]},${d[i * 4 + 2]})`]);
+    o.ready = true;
+  };
+  img.src = s.src;
+}
+const entry = (slot) => SPRITES[slot]?.find((s) => s.id === picks[slot]);
+
+function candidates(slot) {
+  const box = document.createElement("div");
+  box.className = "cands";
+  for (const s of SPRITES[slot] || []) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "cand"; b.dataset.slot = slot; b.dataset.id = s.id;
+    b.title = `${s.subject} · #${s.id}`;
+    b.setAttribute("aria-label", `${s.subject}, catalog ${s.id}`);
+    const img = document.createElement("img"); img.src = s.src; img.alt = "";
+    b.append(img); box.append(b);
+  }
+  return box;
+}
+function card({ slot, name, pts, ghost, text, turn }) {
+  const c = document.createElement("article");
+  c.className = "card";
+  const head = document.createElement("div"); head.className = "card-head";
+  const hero = document.createElement("img"); hero.className = turn ? "hero-sprite turn" : "hero-sprite"; hero.alt = name; hero.dataset.hero = slot;
+  const title = document.createElement("div"); title.className = "card-title";
+  const h = document.createElement("h3"); h.textContent = name; title.append(h);
+  if (pts) { const chip = document.createElement("span"); chip.className = ghost ? "chip ghost" : "chip"; chip.textContent = ghost ? pts : `${pts} pts`; title.append(chip); }
+  const meta = document.createElement("span"); meta.className = "meta"; meta.dataset.meta = slot; title.append(meta);
+  head.append(hero, title); c.append(head);
+  const p = document.createElement("p"); p.textContent = text; c.append(p);
+  c.append(candidates(slot));
+  return c;
+}
+for (const s of CRAFT) document.getElementById("craft-grid").append(card(s));
+for (const s of BAND) document.getElementById("band-grid").append(card(s));
+function refreshCards() {
+  document.querySelectorAll("[data-hero]").forEach((img) => { const e = entry(img.dataset.hero); if (e) img.src = e.src; });
+  document.querySelectorAll("[data-meta]").forEach((m) => { const s = entry(m.dataset.meta); if (s) m.textContent = `${s.subject} · #${s.id}`; });
+  document.querySelectorAll(".cand").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.id) === picks[b.dataset.slot])));
+}
+refreshCards();
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest(".cand");
+  if (!b) return;
+  picks[b.dataset.slot] = Number(b.dataset.id);
+  save(); refreshCards();
+});
+document.getElementById("copy-picks").addEventListener("click", () => {
+  const json = JSON.stringify({ ...picks, backdrop: opts.backdrop, titleFont: opts.font }, null, 2);
+  const status = document.getElementById("copy-status");
+  const area = document.getElementById("picks-text");
+  const fallback = () => { area.value = json; area.hidden = false; area.focus(); area.select(); status.textContent = "Copy the selected text below."; };
+  try { navigator.clipboard.writeText(json).then(() => { area.hidden = true; status.textContent = "Copied. Paste it back to Claude."; }, fallback); } catch (e) { fallback(); }
+});
+
+// ---- Stages ----
+document.getElementById("stages").innerHTML = STAGES.map((s) => `<article class="stage"><span class="num">${s.n}</span><h3>${s.name}</h3><span class="tk">${s.tk}</span><dl><dt>The idea</dt><dd>${s.idea}</dd><dt>The drop</dt><dd>${s.drop}</dd><dt>The boss</dt><dd>${s.boss}</dd></dl></article>`).join("");
+
+// ---- Mockup constants ----
+const cv = document.getElementById("screen");
+const ctx = cv.getContext("2d");
+const S = 4, W = 416, H = 228, TOP = 16, TAU = Math.PI * 2;
+const BPM = 128, SPB = 60 / BPM, STEP = SPB / 4, WINDOW = 0.09, SCROLL = 40;
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const FOE = {
+  chirp: { hp: 1, pts: 100, r: 5, sc: 1 }, ticker: { hp: 2, pts: 150, r: 5, sc: 1 }, thumper: { hp: 3, pts: 200, r: 6, sc: 1 },
+  clapper: { hp: 3, pts: 250, r: 6, sc: 1 }, sweeper: { hp: 10, pts: 400, r: 11, sc: 2 }, stepper: { hp: 2, pts: 200, r: 5, sc: 1 },
+  carrier: { hp: 4, pts: 300, r: 6, sc: 1 },
+};
+const FORM = [["INTRO", 4], ["VERSE", 8], ["BUILD", 4], ["DROP", 8], ["BREAK", 8]];
+function sectionAt(bar) {
+  let b = ((bar % 32) + 32) % 32;
+  for (const [name, len] of FORM) { if (b < len) return { name, i: b, len }; b -= len; }
+  return { name: "INTRO", i: 0, len: 4 };
+}
+const PROG = [[45, 0], [41, 1], [48, 1], [43, 1]]; // A minor: Am F C G (root MIDI, major?)
+function chordTones(bar) { const [r, maj] = PROG[((bar % 4) + 4) % 4]; return [r, r + (maj ? 4 : 3), r + 7]; }
+const mf = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+// ---- Beat clock: follows the audio clock while it runs, frame time otherwise ----
+let bt = 0, origin = 0, barOff = 0, lastStep = -1;
+const curStep = () => Math.floor(bt / STEP);
+const curBar = () => Math.floor(curStep() / 16) + barOff;
+const beatFrac = () => (bt / SPB) % 1;
+const onBeat = () => { const f = beatFrac(); return Math.min(f, 1 - f) * SPB < WINDOW; };
+const beatEnv = () => (RM ? 0 : Math.exp(-beatFrac() * 5));
+
+// ---- Audio ----
+let ac = null, out = null, mus = null, fx = null, noiseBuf = null, nextStep = 0, muted = false;
+try { muted = localStorage.getItem(KEY + "-muted") === "1"; } catch (e) {}
+function initAudio() {
+  if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ac = new AC();
+  out = ac.createGain(); out.gain.value = muted ? 0 : 0.8;
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+  out.connect(comp); comp.connect(ac.destination);
+  mus = ac.createGain(); mus.gain.value = 0.5; mus.connect(out);
+  fx = ac.createGain(); fx.gain.value = 0.85; fx.connect(out);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  origin = ac.currentTime - bt; nextStep = curStep() + 1;
+  setInterval(schedule, 25);
+}
+function setMuted(m) {
+  muted = m;
+  try { localStorage.setItem(KEY + "-muted", m ? "1" : "0"); } catch (e) {}
+  if (out) out.gain.setTargetAtTime(m ? 0 : 0.8, ac.currentTime, 0.02);
+  const b = document.getElementById("mute-btn"); b.textContent = m ? "Sound off" : "Sound on"; b.setAttribute("aria-pressed", String(m));
+}
+function osc(type, f, t, dur, g, dest, o = {}) {
+  const os = ac.createOscillator(); os.type = type; os.frequency.setValueAtTime(f, t);
+  if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, t + (o.glide || dur));
+  if (o.detune) os.detune.value = o.detune;
+  const ga = ac.createGain(), a = o.a || 0.004;
+  ga.gain.setValueAtTime(0.0001, t); ga.gain.exponentialRampToValueAtTime(g, t + a); ga.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let node = os;
+  if (o.lp) { const fl = ac.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.setValueAtTime(o.lp, t); if (o.lpTo) fl.frequency.exponentialRampToValueAtTime(o.lpTo, t + dur); fl.Q.value = o.q || 1; os.connect(fl); node = fl; }
+  node.connect(ga); ga.connect(dest); os.start(t); os.stop(t + dur + 0.05);
+}
+function nz(t, dur, g, dest, type = "highpass", f = 6000, q = 1, to = 0) {
+  const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+  const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
+  if (to) fl.frequency.exponentialRampToValueAtTime(to, t + dur);
+  const ga = ac.createGain(); ga.gain.setValueAtTime(g, t); ga.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(fl); fl.connect(ga); ga.connect(dest); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+}
+function schedule() {
+  if (!ac || ac.state !== "running") return;
+  const horizon = ac.currentTime + 0.12;
+  let guard = 0;
+  while (origin + nextStep * STEP < horizon && guard++ < 32) {
+    const t = origin + nextStep * STEP;
+    if (t >= ac.currentTime - 0.01) music(nextStep, t);
+    nextStep++;
+  }
+}
+function music(s, t) {
+  const bar = Math.floor(s / 16) + barOff, i = s % 16, sec = sectionAt(bar), ct = chordTones(bar);
+  const n = sec.name, drop = n === "DROP", build = n === "BUILD", brk = n === "BREAK", intro = n === "INTRO";
+  if (i % 4 === 0 && !(build && sec.i === 3) && !(brk && sec.i < 4)) osc("sine", 150, t, 0.32, 0.9, mus, { to: 42, glide: 0.12 });
+  if (i % 4 === 2) nz(t, 0.05, drop ? 0.2 : 0.13, mus, "highpass", 8000);
+  if (drop && i % 2 === 1) nz(t, 0.02, 0.05, mus, "highpass", 9500);
+  if ((i === 4 || i === 12) && (drop || n === "VERSE")) nz(t, 0.12, 0.25, mus, "bandpass", 1500, 0.8);
+  if (!intro && (drop ? i % 4 !== 0 : i % 4 === 2)) osc("sawtooth", mf(ct[0] - 12), t, STEP * 0.9, 0.2, mus, { lp: drop ? 900 : 500, lpTo: 180, q: 4 });
+  if (!intro) {
+    const pat = [0, 1, 2, 1, 2, 0, 1, 2], note = ct[pat[i % 8]] + 24 + (drop && i >= 8 ? 12 : 0);
+    const cut = build ? 400 + ((sec.i * 16 + i) / 64) * 4200 : drop ? 3600 : 1400;
+    osc("square", mf(note), t, STEP * 0.8, brk ? 0.04 : 0.06, mus, { lp: cut, lpTo: cut * 0.4, q: 6 });
+  }
+  if (build) {
+    const div = [4, 4, 2, 1][sec.i];
+    if (i % div === 0) nz(t, 0.08, 0.07 + sec.i * 0.05, mus, "bandpass", 1800 + sec.i * 300);
+    if (i === 0 && sec.i === 0) nz(t, SPB * 16, 0.1, mus, "bandpass", 400, 2, 7000);
+  }
+  if ((drop || brk) && i === 0) for (const m of ct) for (const dt of [-14, 0, 14]) osc("sawtooth", mf(m + 12), t, SPB * 4, drop ? 0.03 : 0.022, mus, { a: 0.08, lp: drop ? 2600 : 1200, detune: dt });
+}
+const SFX = {
+  thumper(t, ct) { osc("sine", mf(ct[0]), t, 0.35, 0.45, fx, { to: mf(ct[0] - 12), glide: 0.2 }); osc("sine", 120, t, 0.15, 0.4, fx, { to: 50 }); },
+  ticker(t) { for (let k = 0; k < 3; k++) nz(t + k * 0.035, 0.025, 0.25, fx, "highpass", 7000); },
+  clapper(t) { for (let k = 0; k < 3; k++) nz(t + k * 0.012, 0.06 + k * 0.03, 0.3, fx, "bandpass", 1400, 1.2); },
+  sweepTel(t, ct) { osc("sawtooth", mf(ct[0] - 24), t, SPB * 0.9, 0.08, fx, { lp: 300, lpTo: 700, q: 8 }); },
+  sweeper(t, ct) { osc("sawtooth", mf(ct[0] - 24), t, STEP * 8, 0.22, fx, { lp: 800, lpTo: 200, q: 8 }); },
+  stepper(t, ct, k) { osc("triangle", mf(ct[k % 3] + 24 + (k > 2 ? 12 : 0)), t, 0.12, 0.22, fx); },
+  note(t, ct) { osc("triangle", mf(ct[1] + 36), t, 0.05, 0.04, fx); },
+  kill(t, ct, big) { for (const m of ct) osc("sawtooth", mf(m + (big ? 12 : 24)), t, big ? 0.5 : 0.18, big ? 0.08 : 0.05, fx, { lp: 3000, lpTo: 500 }); if (big) osc("sine", 80, t, 0.4, 0.5, fx, { to: 35 }); },
+  hit(t) { nz(t, 0.25, 0.35, fx, "lowpass", 1200); osc("sawtooth", 220, t, 0.3, 0.14, fx, { to: 55 }); },
+  death(t) { nz(t, 0.9, 0.55, fx, "lowpass", 900); osc("sawtooth", 160, t, 0.9, 0.22, fx, { to: 30, glide: 0.8 }); },
+  tier(t, ct, k) { osc("sine", mf(ct[0] + 24 + k * 7), t, 0.15, 0.12, fx); },
+  release(t, ct, tier, res) {
+    nz(t, 0.35, 0.28, fx, "bandpass", 2000, 0.7);
+    for (const m of ct) osc("sawtooth", mf(m + 24), t, 0.4, 0.05 * tier, fx, { lp: 5000, lpTo: 800 });
+    if (res) for (const m of [ct[0] + 36, ct[2] + 36, ct[0] + 48]) osc("sine", mf(m), t, 1.2, 0.1, fx);
+  },
+  pickup(t, ct) { for (let k = 0; k < 3; k++) osc("square", mf(ct[k] + 36), t + k * STEP / 2, 0.12, 0.07, fx, { lp: 4000 }); },
+  echo(t, ct, outward) { osc("sine", outward ? 300 : 900, t, 0.18, 0.13, fx, { to: outward ? 900 : 300 }); },
+  chord(t, ct) { for (const m of ct) for (const o of [24, 36]) osc("triangle", mf(m + o), t, 0.6, 0.06, fx); },
+};
+// Play a sound at audio time t (or now), on the chord that's playing.
+function sfx(name, t, ...args) {
+  if (!ac || ac.state !== "running") return;
+  SFX[name](Math.max(ac.currentTime + 0.003, t ?? 0), chordTones(curBar()), ...args);
+}
+const stepTime = (s) => origin + s * STEP;
+const next16 = () => stepTime(curStep() + 1);
+
+// ---- Shot shapes, shared by the mockup and the band table ----
+function outlined(g, path, fill) {
+  path(); g.lineWidth = 1.6; g.strokeStyle = "#07060c"; g.stroke();
+  if (fill) { g.fillStyle = "#fff"; g.fill(); } else { g.lineWidth = 0.9; g.strokeStyle = "#fff"; g.stroke(); }
+}
+function drawShot(g, kind, x, y, ang, pulse = 0) {
+  g.save(); g.translate(x, y); g.rotate(ang);
+  g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(255,70,110,0.28)";
+  g.beginPath(); g.arc(0, 0, kind === "ring" ? 6.5 + pulse : 4, 0, TAU); g.fill();
+  g.globalCompositeOperation = "source-over";
+  if (kind === "ring") outlined(g, () => { g.beginPath(); g.arc(0, 0, 4 + pulse, 0, TAU); }, false);
+  else if (kind === "needle") outlined(g, () => { g.beginPath(); g.moveTo(-3, 0); g.lineTo(3, 0); }, false);
+  else if (kind === "square") outlined(g, () => { g.beginPath(); g.rect(-1.8, -1.8, 3.6, 3.6); }, true);
+  else if (kind === "tri") outlined(g, () => { g.beginPath(); g.moveTo(3, 0); g.lineTo(-2.2, -2.4); g.lineTo(-2.2, 2.4); g.closePath(); }, true);
+  g.restore();
+}
+function drawLine(g, x, y, ang, tele, len = 520) {
+  const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+  g.save(); g.lineCap = "round";
+  if (tele) {
+    g.setLineDash([2, 3]); g.lineWidth = 1.6; g.strokeStyle = "#07060c"; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+    g.lineWidth = 0.8; g.strokeStyle = "rgba(255,255,255,0.85)"; g.stroke();
+  } else {
+    g.globalCompositeOperation = "lighter"; g.lineWidth = 5; g.strokeStyle = "rgba(255,70,110,0.3)"; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+    g.globalCompositeOperation = "source-over"; g.lineWidth = 2.6; g.strokeStyle = "#07060c"; g.stroke(); g.lineWidth = 1.4; g.strokeStyle = "#fff"; g.stroke();
+  }
+  g.restore();
+}
+// The three waveforms, drawn as glyphs in a w x h box.
+function glyph(g, w, x, y, bw, bh, col = "#fff") {
+  g.save(); g.strokeStyle = col; g.lineWidth = 0.9; g.lineJoin = "miter"; g.beginPath();
+  if (w === "saw") { g.moveTo(x, y + bh); g.lineTo(x + bw / 2, y); g.lineTo(x + bw / 2, y + bh); g.lineTo(x + bw, y); }
+  else if (w === "square") { g.moveTo(x, y + bh); g.lineTo(x, y); g.lineTo(x + bw / 2, y); g.lineTo(x + bw / 2, y + bh); g.lineTo(x + bw, y + bh); g.lineTo(x + bw, y); }
+  else for (let k = 0; k <= 12; k++) { const px = x + (k / 12) * bw, py = y + bh / 2 - Math.sin((k / 12) * TAU) * bh / 2; k ? g.lineTo(px, py) : g.moveTo(px, py); }
+  g.stroke(); g.restore();
+}
+
+// ---- The band table ----
+document.getElementById("parts").innerHTML = PARTS.map((p, n) => {
+  const cells = Array.from({ length: 16 }, (_, i) => `<i class="${i % 4 === 0 ? "beat " : ""}${p.steps.includes(i) ? "on" : p.tel?.includes(i) ? "tel" : ""}"></i>`).join("");
+  return `<div class="part"><span class="who"><b>${p.part}</b><span class="muted">${p.foe}</span></span><span class="steps" aria-label="${p.part} plays on steps ${p.steps.map((s) => s + 1).join(", ")} of 16">${cells}</span><canvas width="288" height="144" data-shape="${n}" aria-label="${p.desc}"></canvas><span class="desc">${p.desc}</span><button class="hear" type="button" data-hear="${n}" aria-label="Hear the ${p.part}">▶ Hear</button></div>`;
+}).join("");
+document.querySelectorAll("[data-shape]").forEach((c) => {
+  const g = c.getContext("2d"); g.scale(4, 4); g.fillStyle = "#050509"; g.fillRect(0, 0, 72, 36);
+  const p = PARTS[c.dataset.shape];
+  if (p.shape === "line") { drawLine(g, 8, 24, -0.2, true, 26); drawLine(g, 36, 26, -0.25, false, 30); }
+  else if (p.shape === "needle") for (let k = 0; k < 3; k++) drawShot(g, "needle", 20 + k * 10, 18, Math.PI);
+  else if (p.shape === "square") for (let k = 0; k < 4; k++) drawShot(g, "square", 26 + k * 7, 8 + k * 7, 0);
+  else if (p.shape === "tri") for (let k = 0; k < 3; k++) drawShot(g, "tri", 18 + k * 14, 26 - k * 8, -0.6);
+  else drawShot(g, "ring", 36, 18, 0);
+});
+document.getElementById("parts").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-hear]");
+  if (!b) return;
+  initAudio();
+  if (!ac) return;
+  const p = PARTS[b.dataset.hear], t0 = ac.currentTime + 0.05, ct = chordTones(curBar()), play = (fn, t, ...a) => SFX[fn](t, ct, ...a);
+  for (let rep = 0; rep < 2; rep++) {
+    const tb = t0 + rep * SPB * 4;
+    if (p.part === "Bass") { play("sweepTel", tb); play("sweeper", tb + SPB); }
+    else if (p.part === "Arpeggio") p.steps.forEach((s, k) => play("stepper", tb + s * STEP, k));
+    else for (const s of p.steps) play(p.foe.toLowerCase(), tb + s * STEP);
+  }
+});
+
+// ---- Input ----
+const keys = new Set();
+let echoLatch = false, mouseFire = false, mouseCharge = false, human = false, lastInput = 0, paused = false;
+const touch = { on: matchMedia("(pointer: coarse)").matches, stick: null, sx: 0, sy: 0, kx: 0, ky: 0, charge: null };
+const HANDLED = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyW", "KeyA", "KeyS", "KeyD", "KeyZ", "KeyJ", "Space", "KeyX", "KeyK", "KeyC", "KeyL", "ShiftLeft", "ShiftRight", "KeyP", "KeyM"];
+function takeOver() { if (!human) { human = true; newGame(); } lastInput = performance.now(); initAudio(); }
+cv.addEventListener("keydown", (e) => {
+  if (!HANDLED.includes(e.code)) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  takeOver(); keys.add(e.code);
+  if (["KeyC", "KeyL", "ShiftLeft", "ShiftRight"].includes(e.code)) echoLatch = true;
+  if (e.code === "KeyM") setMuted(!muted);
+  if (e.code === "KeyP") paused = !paused;
+});
+cv.addEventListener("keyup", (e) => keys.delete(e.code));
+cv.addEventListener("blur", () => { keys.clear(); mouseFire = mouseCharge = false; });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+function gamePoint(e) { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; }
+cv.addEventListener("pointerdown", (e) => {
+  cv.focus(); takeOver();
+  if (e.pointerType === "touch") {
+    touch.on = true;
+    const p = gamePoint(e);
+    if (p.x < W * 0.4) { touch.stick = e.pointerId; touch.sx = touch.kx = p.x; touch.sy = touch.ky = p.y; }
+    else if (Math.hypot(p.x - (W - 58), p.y - (H - 16)) < 16) echoLatch = true;
+    else touch.charge = e.pointerId;
+    cv.setPointerCapture(e.pointerId);
+  } else if (e.button === 0) mouseFire = true; else if (e.button === 2) mouseCharge = true;
+});
+cv.addEventListener("pointermove", (e) => { if (e.pointerId === touch.stick) { const p = gamePoint(e); touch.kx = p.x; touch.ky = p.y; lastInput = performance.now(); } });
+const lift = (e) => {
+  if (e.pointerId === touch.stick) touch.stick = null;
+  if (e.pointerId === touch.charge) touch.charge = null;
+  if (e.pointerType !== "touch") { if (e.button === 0) mouseFire = false; if (e.button === 2) mouseCharge = false; }
+};
+cv.addEventListener("pointerup", lift); cv.addEventListener("pointercancel", lift);
+let padSeen = false, padEcho = false, padY = false, padStart = false;
+function pad() {
+  let gp = null;
+  try { gp = [...(navigator.getGamepads?.() || [])].find((p) => p); } catch (e) {}
+  if (!gp) return null;
+  if (!padSeen) { padSeen = true; document.getElementById("pad-status").textContent = `Controller: ${gp.id.slice(0, 40)}`; }
+  const b = (i) => !!gp.buttons[i]?.pressed, any = gp.buttons.some((x) => x.pressed) || Math.abs(gp.axes[0]) > 0.3 || Math.abs(gp.axes[1]) > 0.3;
+  if (any) takeOver();
+  const e = b(1) || b(5); if (e && !padEcho) echoLatch = true; padEcho = e;
+  if (b(3) && !padY) setMuted(!muted); padY = b(3);
+  if (b(9) && !padStart) paused = !paused; padStart = b(9);
+  const dz = (v) => (Math.abs(v) < 0.2 ? 0 : v);
+  return { mx: dz(gp.axes[0]) + (b(15) ? 1 : 0) - (b(14) ? 1 : 0), my: dz(gp.axes[1]) + (b(13) ? 1 : 0) - (b(12) ? 1 : 0), fire: b(0), charge: b(2) || b(7) };
+}
+function readInput() {
+  const k = (...c) => c.some((x) => keys.has(x));
+  const gp = pad();
+  let mx = (k("ArrowRight", "KeyD") ? 1 : 0) - (k("ArrowLeft", "KeyA") ? 1 : 0), my = (k("ArrowDown", "KeyS") ? 1 : 0) - (k("ArrowUp", "KeyW") ? 1 : 0);
+  if (touch.stick !== null) { const dx = touch.kx - touch.sx, dy = touch.ky - touch.sy, d = Math.hypot(dx, dy); if (d > 2) { const m = Math.min(1, d / 14); mx = (dx / d) * m; my = (dy / d) * m; } }
+  if (gp) { mx += gp.mx; my += gp.my; }
+  const charge = k("KeyX", "KeyK") || mouseCharge || touch.charge !== null || !!gp?.charge;
+  const fire = k("KeyZ", "KeyJ", "Space") || mouseFire || (touch.on && !charge) || !!gp?.fire;
+  const echo = echoLatch; echoLatch = false;
+  return { mx: clamp(mx, -1, 1), my: clamp(my, -1, 1), fire, charge, echo };
+}
+
+// ---- Terrain: floor and ceiling are one waveform ----
+const AMP = { INTRO: 3, VERSE: 6, BUILD: 4, DROP: 12, BREAK: 5 };
+let amp = 3;
+const wave = (x) => amp * (1 + (RM ? 0 : 0.35 * beatEnv())) * Math.sin((x + G.scroll) * (TAU / 170) + bt * 0.9);
+const ceilY = (x) => TOP + 10 + amp + wave(x);
+const floorY = (x) => H - 10 - amp + wave(x);
+
+// ---- Spring grid ----
+const GS = 16, GC = Math.ceil(W / GS) + 2, GR = Math.floor((H - TOP) / GS) + 1;
+const gdx = new Float32Array(GC * GR), gdy = new Float32Array(GC * GR), gvx = new Float32Array(GC * GR), gvy = new Float32Array(GC * GR);
+let gridCol = 0;
+const gridOff = () => (G.scroll * 0.5) % GS;
+function gridImpulse(x, y, s, rad) {
+  const off = gridOff();
+  for (let c = 0; c < GC; c++) for (let r = 0; r < GR; r++) {
+    const nx = c * GS - off, ny = TOP + r * GS, dx = nx - x, dy = ny - y, d = Math.hypot(dx, dy) || 1;
+    if (d < rad) { const f = s * (1 - d / rad); gvx[c * GR + r] += (dx / d) * f; gvy[c * GR + r] += (dy / d) * f; }
+  }
+}
+function updateGrid(dt) {
+  const col = Math.floor((G.scroll * 0.5) / GS);
+  while (gridCol < col) {
+    gridCol++;
+    for (const a of [gdx, gdy, gvx, gvy]) { a.copyWithin(0, GR); a.fill(0, (GC - 1) * GR); }
+  }
+  for (let c = 0; c < GC; c++) for (let r = 0; r < GR; r++) {
+    const i = c * GR + r;
+    let ax = 0, ay = 0, n = 0;
+    if (c > 0) { ax += gdx[i - GR]; ay += gdy[i - GR]; n++; }
+    if (c < GC - 1) { ax += gdx[i + GR]; ay += gdy[i + GR]; n++; }
+    if (r > 0) { ax += gdx[i - 1]; ay += gdy[i - 1]; n++; }
+    if (r < GR - 1) { ax += gdx[i + 1]; ay += gdy[i + 1]; n++; }
+    gvx[i] += (-30 * gdx[i] + 60 * (ax / n - gdx[i])) * dt;
+    gvy[i] += (-30 * gdy[i] + 60 * (ay / n - gdy[i])) * dt;
+    gvx[i] *= 1 - 3 * dt; gvy[i] *= 1 - 3 * dt;
+  }
+  for (let i = 0; i < gdx.length; i++) { gdx[i] = clamp(gdx[i] + gvx[i] * dt, -10, 10); gdy[i] = clamp(gdy[i] + gvy[i] * dt, -10, 10); }
+}
+function drawGrid() {
+  const off = gridOff(), sec = sectionAt(curBar()).name, base = sec === "DROP" ? 0.2 : sec === "BUILD" ? 0.16 : 0.11, env = beatEnv() * (sec === "DROP" ? 0.22 : 0.1);
+  const px = (c, r) => c * GS - off + gdx[c * GR + r], py = (c, r) => TOP + r * GS + gdy[c * GR + r];
+  const glow = (c, r) => Math.min(0.6, (Math.abs(gdx[c * GR + r]) + Math.abs(gdy[c * GR + r])) * 0.09);
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineWidth = 0.5;
+  for (let r = 0; r < GR; r++) for (let c = 0; c < GC - 1; c++) {
+    ctx.strokeStyle = `rgba(70,170,255,${base + env + glow(c, r)})`;
+    ctx.beginPath(); ctx.moveTo(px(c, r), py(c, r)); ctx.lineTo(px(c + 1, r), py(c + 1, r)); ctx.stroke();
+  }
+  for (let c = 0; c < GC; c++) for (let r = 0; r < GR - 1; r++) {
+    ctx.strokeStyle = `rgba(70,170,255,${base + env + glow(c, r)})`;
+    ctx.beginPath(); ctx.moveTo(px(c, r), py(c, r)); ctx.lineTo(px(c, r + 1), py(c, r + 1)); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawScope() {
+  const sec = sectionAt(curBar()).name, a = (sec === "DROP" ? 10 : 6) * (0.6 + 0.4 * beatEnv() + (RM ? 0.4 : 0));
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  [[TOP + 52, 0.05, 1.3, "rgba(255,210,63,"], [(TOP + H) / 2, 0.11, 2.1, "rgba(65,211,255,"], [H - 52, 0.023, 0.7, "rgba(255,91,58,"]].forEach(([yc, k, w, col]) => {
+    for (const [lw, al] of [[2.2, 0.12], [0.6, 0.45]]) {
+      ctx.lineWidth = lw; ctx.strokeStyle = col + al + ")"; ctx.beginPath();
+      for (let x = 0; x <= W; x += 2) { const y = yc + a * Math.sin(x * k + bt * w * 3) * Math.cos(x * 0.013 - bt * w); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
+}
+
+// ---- Game state ----
+let G = null;
+function newGame() {
+  const old = G;
+  G = {
+    score: 0, hi: old?.hi || 0, ships: 3, scroll: old?.scroll || 0,
+    p: { x: 80, y: (TOP + H) / 2, inv: 2 }, echo: { mode: "front", x: 90, y: 120, tx: 0, blink: 0 },
+    voices: 2, vpos: [{ x: 76, y: 106 }, { x: 76, y: 134 }], weapon: old?.weapon || "saw", level: old?.level || 2,
+    charge: { on: false, t0: 0, tier: 0 }, foes: [], eshots: [], pshots: [], beams: [], pickups: [],
+    parts: [], streaks: [], rings: [], pops: [], forms: {}, formId: 0, drops: 0, shake: 0, banner: { text: "", t: 0 }, pilotCharge: false, pilotEcho: false,
+  };
+  if (old) G.hi = Math.max(old.hi, old.score);
+}
+
+// ---- Spawning: one entry per bar of the 32-bar loop ----
+const SCRIPT = {
+  0: [["chirp", 80]], 2: [["chirp", 150]],
+  4: [["ticker", 90]], 5: [["thumper", "floor"]], 6: [["chirp", 120]], 7: [["ticker", 160], ["thumper", "ceil"]], 8: [["stepper", "floor"]], 9: [["chirp", 90]], 10: [["clapper", 110]], 11: [["carrier", 140]],
+  12: [["clapper", 150]], 13: [["stepper", "ceil"], ["ticker", 80]], 14: [["chirp", 120]],
+  16: [["sweeper", 70]], 17: [["chirp", 160], ["ticker", 110]], 18: [["thumper", "floor"]], 19: [["clapper", 130]], 20: [["chirp", 100]], 21: [["stepper", "floor"]], 22: [["ticker", 150]], 23: [["chirp", 140]],
+  24: [["carrier", 110]], 26: [["chirp", 90]], 28: [["carrier", 150]], 30: [["chirp", 130]],
+};
+function spawn(k, arg) {
+  const f = { k, hp: FOE[k].hp, age: 0, hurt: 0, warn: false, x: W + 12, y: typeof arg === "number" ? arg : 0, y0: typeof arg === "number" ? arg : 0, ph: rnd(0, TAU), side: typeof arg === "string" ? arg : null, sweep: null, hop: 0 };
+  if (k === "chirp") {
+    const id = ++G.formId; G.forms[id] = { killed: 0, broken: false };
+    for (let n = 0; n < 5; n++) G.foes.push({ ...f, x: W + 12 + 55 * SPB + n * 18, ph: n * 0.7, form: id });
+    return;
+  }
+  if (k === "ticker") f.x = W + 12 + 90 * SPB;
+  if (k === "clapper") f.x = W + 12 + 60 * SPB;
+  if (k === "sweeper") f.x = W + 20;
+  G.foes.push(f);
+}
+function jumpTo(bar) {
+  barOff += bar - (((curBar() % 32) + 32) % 32);
+  G.foes = []; G.eshots = []; G.pickups = [];
+  if (ac) nextStep = curStep() + 1;
+}
+
+// ---- Firing on the steps ----
+function firesAt(f, i, bar) {
+  switch (f.k) {
+    case "ticker": return i === 2 || i === 10;
+    case "thumper": return i === 0 || i === 8;
+    case "clapper": return i === 4 || i === 12;
+    case "stepper": return i >= 12 && i <= 14;
+    case "sweeper": return bar % 2 === 0 && i === 0;
+    default: return false;
+  }
+}
+const aimAt = (f) => Math.atan2(G.p.y - f.y, G.p.x - f.x);
+function enemyFire(f, s, i) {
+  const t = stepTime(s), a = aimAt(f);
+  if (f.k === "ticker") { for (let n = 0; n < 3; n++) G.eshots.push({ kind: "needle", x: f.x + Math.cos(a) * n * 6, y: f.y + Math.sin(a) * n * 6, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125, r: 1.5 }); sfx("ticker", t); }
+  else if (f.k === "thumper") { G.eshots.push({ kind: "ring", x: f.x, y: f.y, vx: Math.cos(a) * 68, vy: Math.sin(a) * 68, r: 4 }); sfx("thumper", t); }
+  else if (f.k === "clapper") { for (let n = 0; n < 4; n++) { const b = a + (n - 1.5) * 0.22; G.eshots.push({ kind: "square", x: f.x, y: f.y, vx: Math.cos(b) * 80, vy: Math.sin(b) * 80, r: 2 }); } sfx("clapper", t); }
+  else if (f.k === "stepper") { const k = i - 12, up = f.side === "floor" ? -1 : 1; G.eshots.push({ kind: "tri", x: f.x, y: f.y, vx: -30 - k * 12, vy: up * (70 + k * 22), ay: -up * 60, r: 2 }); sfx("stepper", t, k); }
+  else if (f.k === "sweeper") { f.sweep = { phase: "tel", a0: Math.atan2(G.p.y - f.y, G.p.x - (f.x - 14)), dir: G.p.y > f.y ? -1 : 1, s0: s }; sfx("sweepTel", t); }
+}
+function warns(f, i, bar) { for (const d of [1, 2]) { const j = i + d; if (firesAt(f, j % 16, bar + (j >= 16 ? 1 : 0))) return true; } return f.k === "sweeper" && f.sweep?.phase === "tel"; }
+
+function onStep(s) {
+  const i = s % 16, bar = Math.floor(s / 16) + barOff, sec = sectionAt(bar);
+  if (i === 0) {
+    const b = ((bar % 32) + 32) % 32;
+    for (const [k, arg] of SCRIPT[b] || []) spawn(k, arg);
+    if (sec.i === 0) G.banner = { text: sec.name, t: 1.6 };
+    amp = AMP[sec.name];
+    if (!human) {
+      if (bar % 4 === 2 && G.charge.tier === 0) G.pilotCharge = true;
+      if (b === 25 || b === 27) G.pilotEcho = true;
+    }
+  }
+  if (i % 4 === 0) {
+    for (const f of G.foes) if (f.k === "chirp") f.x -= RM ? 0 : 4;
+    if (sec.name === "DROP" && !RM) gridImpulse(rnd(60, W - 60), rnd(TOP + 30, H - 30), 40, 70);
+  }
+  for (const f of G.foes) {
+    if (f.x < W - 6 && f.x > 12 && f.age > SPB * 0.5 && firesAt(f, i, bar)) enemyFire(f, s, i);
+    if (f.sweep) {
+      const k = s - f.sweep.s0;
+      if (k === 4) { f.sweep.phase = "beam"; sfx("sweeper", stepTime(s)); }
+      if (k >= 12) f.sweep = null;
+    }
+    f.warn = warns(f, i, bar);
+  }
+  // Your guns, quantised: notes every sixteenth, Voices and the Echo every eighth.
+  const inp = G.inp;
+  if (inp && inp.fire && !G.charge.on && G.p.alive !== false) {
+    G.pshots.push({ kind: "note", x: G.p.x + 8, y: G.p.y, vx: 300, vy: 0, dmg: 1 });
+    if (i % 2 === 0) {
+      sfx("note", stepTime(s));
+      G.vpos.slice(0, G.voices).forEach((v) => G.pshots.push({ kind: "note", x: v.x + 4, y: v.y, vx: 280, vy: 0, dmg: 0.6, small: true }));
+      const e = G.echo;
+      if (e.mode === "front" || e.mode === "back") echoFire(e.x, e.y, e.mode === "back" ? -1 : 1);
+      else if (e.mode === "out" && i % 4 === 0) echoFire(e.x, e.y, 1);
+    }
+  }
+}
+function echoFire(x, y, dir) {
+  const L = G.level;
+  if (G.weapon === "saw") {
+    const n = L >= 3 ? 5 : 3;
+    for (let k = 0; k < n; k++) { const a = (k - (n - 1) / 2) * 0.16; G.pshots.push({ kind: "saw", x, y, vx: Math.cos(a) * 260 * dir, vy: Math.sin(a) * 260, dmg: L >= 2 ? 1.5 : 1 }); }
+  } else if (G.weapon === "square") {
+    const angs = L >= 3 ? [-0.6, -0.25, 0.25, 0.6] : [-0.6, 0.6];
+    for (const a of angs) G.pshots.push({ kind: "sq", x, y, vx: Math.cos(a) * 180 * dir, vy: Math.sin(a) * 180, dmg: L >= 2 ? 1.6 : 1.2, life: 1.6 });
+  } else {
+    for (const ph of [0, Math.PI]) G.pshots.push({ kind: "sine", x, y, y0: y, t: 0, ph, amp: 6 + 2 * L, vx: 220 * dir, vy: 0, dmg: L >= 2 ? 1.3 : 1, trail: [] });
+  }
+}
+
+// ---- Damage, kills and effects ----
+function damage(f, d, res) {
+  f.hp -= d; f.hurt = 0.06;
+  if (f.hp <= 0 && !f.dead) kill(f, res);
+}
+function kill(f, res) {
+  f.dead = true;
+  const pts = FOE[f.k].pts * (res ? 2 : 1), big = f.k === "sweeper";
+  G.score += pts; pop(f.x, f.y - 8, res ? `${pts} ×2` : String(pts));
+  shatter(f); ring(f.x, f.y, 2, big ? 70 : 40, big ? 0.6 : 0.35);
+  if (big) ring(f.x, f.y, 6, 120, 0.8);
+  gridImpulse(f.x, f.y, big ? 160 : 70, big ? 90 : 50);
+  shake(big ? 2.5 : 0.8, big ? 0.35 : 0.12);
+  sfx("kill", next16(), big);
+  if (f.form) {
+    const fm = G.forms[f.form]; fm.killed++;
+    if (fm.killed === 5 && !fm.broken) { G.score += 1000; pop(f.x, f.y - 18, "CHORD 1000"); sfx("chord", next16()); ring(f.x, f.y, 4, 60, 0.6); }
+  }
+  if (f.k === "carrier") G.pickups.push({ kind: G.drops++ % 2 === 0 ? "patch" : "voice", x: f.x, y: f.y, ph: 0 });
+}
+function shatter(f) {
+  const o = IM[picks[f.k]], sc = FOE[f.k].sc, every = RM ? 3 : 1;
+  if (o?.ready) o.px.forEach(([x, y, c], n) => {
+    if (n % every) return;
+    const lx = (x - 7.5) * sc, ly = (y - 7.5) * sc;
+    G.parts.push({ x: f.x + lx, y: f.y + ly, vx: lx * rnd(5, 12) + rnd(-15, 15), vy: ly * rnd(5, 12) + rnd(-15, 15), life: rnd(0.5, 1.1), max: 1.1, c, sz: sc });
+  });
+  for (let n = 0; n < (RM ? 4 : 14); n++) { const a = rnd(0, TAU), v = rnd(60, 160); G.streaks.push({ x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.25, 0.5) }); }
+}
+function ring(x, y, r, dr, life) { G.rings.push({ x, y, r, dr, life, max: life }); }
+function pop(x, y, text) { G.pops.push({ x, y, text, life: 1 }); }
+function shake(m, t) { if (!RM && m * t > G.shake) { G.shake = m * t; G.shakeM = m; } }
+
+function hit() {
+  const p = G.p;
+  if (p.inv > 0) return;
+  gridImpulse(p.x, p.y, 60, 40); shake(1.5, 0.2);
+  if (G.voices > 0) { G.voices--; p.inv = 1; pop(p.x, p.y - 10, "VOICE LOST"); sfx("hit"); return; }
+  if (G.level > 1) { G.level--; p.inv = 1; pop(p.x, p.y - 10, `LEVEL ${G.level}`); sfx("hit"); return; }
+  if (G.echo.mode === "front" || G.echo.mode === "back") { G.echo.mode = "loose"; G.echo.blink = 0; p.inv = 1; pop(p.x, p.y - 10, "ECHO LOOSE"); sfx("hit"); return; }
+  // A ship.
+  sfx("death"); shake(3, 0.5); ring(p.x, p.y, 2, 110, 0.7); ring(p.x, p.y, 8, 160, 0.9); gridImpulse(p.x, p.y, 220, 110);
+  const o = IM[picks.player];
+  if (o?.ready) o.px.forEach(([x, y, c]) => G.parts.push({ x: p.x + y - 7.5, y: p.y + x - 7.5, vx: rnd(-90, 90), vy: rnd(-90, 90), life: rnd(0.8, 1.4), max: 1.4, c, sz: 1 }));
+  G.ships--;
+  if (G.ships < 0) { G.hi = Math.max(G.hi, G.score); G.score = 0; G.ships = 3; G.banner = { text: "CONTINUE", t: 1.6 }; }
+  p.inv = 2; G.level = 1; G.echo.mode = "front"; G.charge.on = false;
+}
+
+// ---- The demo pilot: the same inputs a player gives ----
+function pilot() {
+  const p = G.p;
+  let ty = (TOP + H) / 2, best = null, bestD = 1e9;
+  for (const f of G.foes) {
+    if (f.x < p.x + 12 || f.x > W - 4) continue;
+    const d = Math.abs(f.y - p.y) + (f.x - p.x) * 0.25;
+    if (d < bestD) { bestD = d; best = f; }
+  }
+  if (best) ty = best.k === "thumper" || best.k === "stepper" ? (best.side === "floor" ? best.y - 22 : best.y + 22) : best.y;
+  for (const k of G.pickups) if (k.x > p.x - 4 && k.x < p.x + 160) ty = k.kind === "patch" ? k.y + (["saw", "square", "sine"].indexOf(G.weapon) - 1) * 9 : k.y;
+  if (G.echo.mode === "loose") ty = G.echo.y;
+  let push = 0;
+  for (const s of G.eshots) {
+    const rx = s.x - p.x, ry = s.y - p.y;
+    if (Math.hypot(rx, ry) < 16) push += (ry > 0 ? -1 : 1) * 30;
+    if (s.vx < -5 && rx > -4 && rx < 110) {
+      const t = rx / -s.vx, yy = s.y + s.vy * t;
+      if (t < 0.8 && Math.abs(yy - p.y) < 12) push += (p.y >= yy ? 1 : -1) * (1 - t / 0.8) * 40;
+    }
+  }
+  for (const f of G.foes) if (f.sweep) {
+    const a = f.sweep.a0, dx = p.x - (f.x - 14), dy = p.y - f.y, cross = dx * Math.sin(a) - dy * Math.cos(a);
+    if (Math.abs(cross) < 26 && dx * Math.cos(a) + dy * Math.sin(a) > 0) push += (cross > 0 ? -1 : 1) * 40;
+  }
+  ty = clamp(ty - push, ceilY(p.x) + 14, floorY(p.x) - 14);
+  let charge = false;
+  if (G.pilotCharge) {
+    charge = true;
+    if (G.charge.on && G.charge.tier >= 2 && onBeat()) { G.pilotCharge = false; charge = false; }
+  }
+  const echo = G.pilotEcho; G.pilotEcho = false;
+  return { mx: clamp((82 - p.x) / 20, -1, 1), my: clamp((ty - p.y) / 8, -1, 1), fire: !charge, charge, echo };
+}
+
+// ---- Update ----
+function update(dt) {
+  const p = G.p, e = G.echo;
+  G.scroll += SCROLL * dt;
+  if (human && performance.now() - lastInput > 20000 && !touch.stick) { human = false; newGame(); }
+  const inp = human ? readInput() : pilot();
+  if (!human) pad();
+  G.inp = inp;
+  p.inv = Math.max(0, p.inv - dt);
+  p.x = clamp(p.x + inp.mx * 115 * dt, 10, W - 70);
+  p.y = clamp(p.y + inp.my * 115 * dt, TOP + 4, H - 4);
+  if (p.y < ceilY(p.x) + 5) { p.y = ceilY(p.x) + 8; hit(); }
+  if (p.y > floorY(p.x) - 5) { p.y = floorY(p.x) - 8; hit(); }
+  G.vpos.forEach((v, n) => { const ty = p.y + (n ? 14 : -14); v.x += (p.x - 4 - v.x) * Math.min(1, dt * 12); v.y += (ty - v.y) * Math.min(1, dt * 12); });
+
+  // Charge: a tier per beat while held; let go for the beam.
+  const ch = G.charge;
+  if (inp.charge && !ch.on) { ch.on = true; ch.t0 = bt; ch.tier = 0; }
+  if (ch.on) {
+    const tier = Math.min(3, Math.floor((bt - ch.t0) / SPB + 0.12));
+    if (tier > ch.tier) { ch.tier = tier; sfx("tier", 0, tier); }
+    if (!inp.charge) {
+      ch.on = false;
+      if (ch.tier >= 1) {
+        const res = ch.tier >= 2 && onBeat(), h = [0, 5, 8, 11][ch.tier] * (res ? 1.5 : 1);
+        G.beams.push({ x: p.x + 8, y: p.y, h, dmg: [0, 4, 8, 14][ch.tier] * (res ? 1.5 : 1), life: 0.3, res, hit: new Set() });
+        for (let x = p.x + 20; x < W; x += 40) gridImpulse(x, p.y, res ? 120 : 60, 40);
+        if (res) { pop(p.x + 20, p.y - 14, "RESONANT"); ring(p.x, p.y, 4, 80, 0.5); }
+        sfx("release", 0, ch.tier, res); shake(res ? 1.4 : 0.8, 0.18);
+      }
+      ch.tier = 0;
+    }
+  }
+
+  // Echo.
+  if (inp.echo) {
+    if (e.mode === "front" || e.mode === "back") { e.tx = clamp(p.x + (e.mode === "back" ? -70 : 120), 30, W - 30); e.mode = "out"; sfx("echo", 0, true); }
+    else if (e.mode === "out") { e.mode = "return"; sfx("echo", 0, false); }
+  }
+  if (e.mode === "front" || e.mode === "back") { e.x = p.x + (e.mode === "front" ? 11 : -11); e.y = p.y; }
+  else if (e.mode === "out") { e.x += clamp(e.tx - e.x, -200 * dt, 200 * dt); e.y += clamp(p.y - e.y, -40 * dt, 40 * dt); }
+  else if (e.mode === "return" || e.mode === "loose") {
+    if (e.mode === "return") { const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1; e.x += (dx / d) * Math.min(d, 260 * dt); e.y += (dy / d) * Math.min(d, 260 * dt); }
+    else { e.x -= 12 * dt; e.y += Math.sin(bt * 3) * 10 * dt; e.blink += dt; if (e.x < 6) e.x = 6; }
+    if (Math.hypot(p.x - e.x, p.y - e.y) < 11) { e.mode = e.x >= p.x ? "front" : "back"; sfx("pickup"); }
+  }
+
+  // Enemies.
+  for (const f of G.foes) {
+    f.age += dt; f.hurt = Math.max(0, f.hurt - dt);
+    if (f.k === "chirp") { f.x -= 55 * dt; f.y = f.y0 + 16 * Math.sin(f.ph + f.age * 2.2); }
+    else if (f.k === "ticker") { if (f.age < SPB * 4 * 4) { f.x = Math.max(f.x - 90 * dt, 330); f.y += clamp(p.y - f.y, -18 * dt, 18 * dt); } else f.x -= 80 * dt; }
+    else if (f.k === "clapper") { if (f.age < SPB * 4 * 4) f.x = Math.max(f.x - 60 * dt, 296); else { f.x -= 50 * dt; f.y0 -= 20 * dt; } f.y = f.y0 + 10 * Math.sin(f.age * 1.6); }
+    else if (f.k === "sweeper") { f.x -= 14 * dt; f.y = f.y0 + 12 * Math.sin(f.age * 0.8); }
+    else if (f.k === "carrier") { f.x -= 30 * dt; f.y = f.y0 + 10 * Math.sin(f.age * 1.5); }
+    else if (f.k === "thumper") { f.x -= SCROLL * dt; f.y = f.side === "floor" ? floorY(f.x) - 7 : ceilY(f.x) + 7; }
+    else if (f.k === "stepper") { f.x -= (SCROLL + 8) * dt; const hop = RM ? 0 : Math.sin(beatFrac() * Math.PI) * 4; f.y = f.side === "floor" ? floorY(f.x) - 7 - hop : ceilY(f.x) + 7 + hop; }
+    if (f.sweep && f.sweep.phase === "beam") {
+      f.sweep.a = f.sweep.a0 + f.sweep.dir * 0.4 * clamp((bt / STEP - (f.sweep.s0 + 4)) / 8, 0, 1);
+      const a = f.sweep.a, dx = p.x - (f.x - 14), dy = p.y - f.y;
+      if (dx * Math.cos(a) + dy * Math.sin(a) > 0 && Math.abs(dx * Math.sin(a) - dy * Math.cos(a)) < 3.5) hit();
+    }
+    if (Math.hypot(f.x - p.x, f.y - p.y) < FOE[f.k].r + 3) { hit(); damage(f, 2); }
+    if (e.mode !== "loose" && Math.hypot(f.x - e.x, f.y - e.y) < FOE[f.k].r + 5) damage(f, 6 * dt);
+    if (f.x < -30) { f.dead = true; if (f.form) G.forms[f.form].broken = true; }
+  }
+
+  // Your shots.
+  for (const s of G.pshots) {
+    if (s.kind === "sine") { s.t += dt; s.x += s.vx * dt; s.y = s.y0 + s.amp * Math.sin(s.t * 14 + s.ph); s.trail.push([s.x, s.y]); if (s.trail.length > 7) s.trail.shift(); }
+    else { s.x += s.vx * dt; s.y += s.vy * dt; }
+    if (s.kind === "sq") { s.life -= dt; if (s.y < ceilY(s.x) + 2 || s.y > floorY(s.x) - 2) s.vy = -s.vy; if (s.life <= 0) s.dead = true; }
+    else if (s.kind !== "sine" && (s.y < ceilY(s.x) || s.y > floorY(s.x))) s.dead = true;
+    if (s.x > W + 8 || s.x < -8) s.dead = true;
+    if (s.dead) continue;
+    for (const f of G.foes) if (!f.dead && Math.hypot(f.x - s.x, f.y - s.y) < FOE[f.k].r + 2) { damage(f, s.dmg); s.dead = true; gridImpulse(s.x, s.y, 12, 20); break; }
+  }
+  for (const b of G.beams) {
+    b.life -= dt;
+    for (const f of G.foes) if (!f.dead && !b.hit.has(f) && f.x > b.x && Math.abs(f.y - b.y) < b.h / 2 + FOE[f.k].r) { b.hit.add(f); damage(f, b.dmg, b.res); }
+    for (const s of G.eshots) if (s.x > b.x && Math.abs(s.y - b.y) < b.h / 2 + 2) s.dead = true;
+  }
+
+  // Enemy shots: blocked by the Echo and the Voices, then they hit you.
+  for (const s of G.eshots) {
+    s.x += s.vx * dt; s.y += s.vy * dt; if (s.ay) s.vy += s.ay * dt;
+    if (s.x < -10 || s.x > W + 10 || s.y < TOP - 6 || s.y > H + 6) s.dead = true;
+    if (s.y < ceilY(s.x) - 2 || s.y > floorY(s.x) + 2) s.dead = true;
+    if (e.mode !== "loose" && Math.hypot(s.x - e.x, s.y - e.y) < s.r + 4.5) { s.dead = true; ring(s.x, s.y, 1, 25, 0.2); }
+    for (const v of G.vpos.slice(0, G.voices)) if (Math.hypot(s.x - v.x, s.y - v.y) < s.r + 3) { s.dead = true; ring(s.x, s.y, 1, 20, 0.2); }
+    if (!s.dead && Math.hypot(s.x - p.x, s.y - p.y) < s.r + 2.5) { s.dead = true; hit(); }
+  }
+
+  // Pickups.
+  for (const k of G.pickups) {
+    k.x -= 24 * dt; k.ph += dt; k.y += Math.sin(k.ph * 2) * 6 * dt;
+    if (k.x < -20) k.dead = true;
+    const dy = p.y - k.y;
+    if (k.kind === "patch" && Math.abs(p.x - (k.x - 9)) < 9 && Math.abs(dy) < 15) {
+      const w = ["saw", "square", "sine"][dy < -4.5 ? 0 : dy > 4.5 ? 2 : 1];
+      if (w === G.weapon) G.level = Math.min(3, G.level + 1); else G.weapon = w;
+      k.dead = true; pop(k.x, k.y - 16, `${w.toUpperCase()} ${G.level}`); sfx("pickup"); ring(k.x, k.y, 2, 50, 0.4);
+      syncSeg();
+    } else if (k.kind === "voice" && Math.hypot(p.x - k.x, dy) < 11) {
+      G.voices = Math.min(2, G.voices + 1); k.dead = true; pop(k.x, k.y - 12, "VOICE"); sfx("pickup"); ring(k.x, k.y, 2, 40, 0.4);
+    }
+  }
+
+  // Effects.
+  for (const q of G.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 1.8 * dt; q.vy *= 1 - 1.8 * dt; q.life -= dt; }
+  for (const q of G.streaks) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }
+  for (const r of G.rings) { r.r += r.dr * dt; r.life -= dt; }
+  for (const q of G.pops) { q.y -= 12 * dt; q.life -= dt; }
+  G.banner.t -= dt; G.shake = Math.max(0, G.shake - dt);
+  G.foes = G.foes.filter((f) => !f.dead); G.eshots = G.eshots.filter((s) => !s.dead); G.pshots = G.pshots.filter((s) => !s.dead);
+  G.beams = G.beams.filter((b) => b.life > 0); G.pickups = G.pickups.filter((k) => !k.dead);
+  G.parts = G.parts.filter((q) => q.life > 0); G.streaks = G.streaks.filter((q) => q.life > 0); G.rings = G.rings.filter((r) => r.life > 0); G.pops = G.pops.filter((q) => q.life > 0);
+  updateGrid(dt);
+}
+
+// ---- Draw ----
+function spr(slot, x, y, v = "base", scale = 1) {
+  const o = IM[picks[slot]];
+  if (!o?.ready) { ctx.fillStyle = "#888"; ctx.fillRect(Math.round(x - 4), Math.round(y - 4), 8, 8); return; }
+  const sz = 16 * scale;
+  ctx.drawImage(o[v], Math.round(x - sz / 2), Math.round(y - sz / 2), sz, sz);
+}
+function drawTerrain() {
+  for (const [edge, top] of [[ceilY, true], [floorY, false]]) {
+    ctx.beginPath(); ctx.moveTo(0, top ? TOP : H);
+    for (let x = 0; x <= W; x += 2) ctx.lineTo(x, edge(x));
+    ctx.lineTo(W, top ? TOP : H); ctx.closePath();
+    ctx.fillStyle = "#090b14"; ctx.fill();
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (const [lw, a] of [[3, 0.15 + beatEnv() * 0.2], [0.8, 0.9]]) {
+      ctx.lineWidth = lw; ctx.strokeStyle = `rgba(200,240,255,${a})`; ctx.beginPath();
+      for (let x = 0; x <= W; x += 2) x ? ctx.lineTo(x, edge(x)) : ctx.moveTo(x, edge(x));
+      ctx.stroke();
+    }
+    ctx.fillStyle = `rgba(160,220,255,${0.25 + beatEnv() * 0.4})`;
+    const off = G.scroll % 8;
+    for (let x = -off; x <= W; x += 8) ctx.fillRect(x, edge(x) + (top ? -4 : 3), 1, 1);
+    ctx.restore();
+  }
+}
+function drawFoe(f) {
+  const sc = FOE[f.k].sc, flip = f.side === "ceil";
+  if (f.k === "sweeper" && f.sweep) drawLine(ctx, f.x - 14, f.y, f.sweep.phase === "tel" ? f.sweep.a0 : f.sweep.a ?? f.sweep.a0, f.sweep.phase === "tel");
+  const white = f.hurt > 0 || f.warn, v = flip ? "flip" : "base";
+  ctx.save(); ctx.globalAlpha = 0.4;
+  for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) spr(f.k, f.x + ox, f.y + oy, v + "W", sc);
+  ctx.restore();
+  spr(f.k, f.x, f.y, v + (white ? "W" : ""), sc);
+}
+function drawPatch(k) {
+  spr("patch", k.x, k.y);
+  const dy = G.p.y - k.y, sel = dy < -4.5 ? 0 : dy > 4.5 ? 2 : 1;
+  ["saw", "square", "sine"].forEach((w, n) => {
+    const y = k.y - 13.5 + n * 9, x = k.x - 22;
+    ctx.fillStyle = "#07060c"; ctx.fillRect(x, y, 13, 8);
+    ctx.strokeStyle = n === sel && Math.abs(G.p.x - k.x) < 120 ? "#fff" : "rgba(255,255,255,0.45)"; ctx.lineWidth = n === sel ? 1 : 0.5; ctx.strokeRect(x + 0.5, y + 0.5, 12, 7);
+    glyph(ctx, w, x + 2.5, y + 2, 8, 4);
+  });
+}
+function drawPShots() {
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (const s of G.pshots) {
+    if (s.kind === "note") { ctx.fillStyle = "rgba(120,230,255,0.35)"; ctx.fillRect(s.x - 4, s.y - 1, 7, 2); ctx.fillStyle = "#dffaff"; ctx.fillRect(s.x - 3, s.y - 0.5, s.small ? 3 : 5, 1); }
+    else if (s.kind === "saw") { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx)); ctx.fillStyle = "rgba(120,230,255,0.35)"; ctx.fillRect(-6, -2, 9, 4); ctx.strokeStyle = "#dffaff"; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-5, 1.5); ctx.lineTo(2, -1.5); ctx.lineTo(2, 1.5); ctx.stroke(); ctx.restore(); }
+    else if (s.kind === "sq") { ctx.fillStyle = "rgba(120,230,255,0.3)"; ctx.fillRect(s.x - 3.5, s.y - 3.5, 7, 7); ctx.strokeStyle = "#dffaff"; ctx.lineWidth = 0.8; ctx.strokeRect(s.x - 2, s.y - 2, 4, 4); }
+    else if (s.kind === "sine") { ctx.lineCap = "round"; for (const [lw, c] of [[2.4, "rgba(120,230,255,0.3)"], [0.8, "#dffaff"]]) { ctx.lineWidth = lw; ctx.strokeStyle = c; ctx.beginPath(); s.trail.forEach(([x, y], n) => (n ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); } }
+  }
+  for (const b of G.beams) {
+    const a = b.life / 0.3;
+    ctx.fillStyle = `rgba(120,230,255,${0.3 * a})`; ctx.fillRect(b.x, b.y - b.h / 2 - 2, W, b.h + 4);
+    ctx.fillStyle = b.res ? `rgba(255,255,255,${0.95 * a})` : `rgba(190,245,255,${0.85 * a})`; ctx.fillRect(b.x, b.y - b.h / 2, W, b.h);
+  }
+  ctx.restore();
+}
+function drawPlayer() {
+  const p = G.p, ch = G.charge, e = G.echo;
+  const blink = p.inv > 0 && Math.floor(p.inv * 10) % 2 === 0;
+  G.vpos.slice(0, G.voices).forEach((v) => {
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = "rgba(120,230,255,0.18)"; ctx.beginPath(); ctx.arc(v.x, v.y, 6, 0, TAU); ctx.fill(); ctx.restore();
+    spr("voice", v.x, v.y, "base", 0.75);
+  });
+  if (!blink) spr("player", p.x, p.y, "rot");
+  if (!(e.mode === "loose" && Math.floor(e.blink * 6) % 2)) {
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = `rgba(255,240,200,${0.18 + beatEnv() * 0.2})`; ctx.beginPath(); ctx.arc(e.x, e.y, 7 + beatEnv() * 2, 0, TAU); ctx.fill(); ctx.restore();
+    spr("echo", e.x, e.y, "base", 0.625);
+  }
+  if (ch.on) {
+    const frac = Math.min(1, (bt - ch.t0) / SPB - ch.tier + 0.12), ready = ch.tier >= 2 && onBeat();
+    ctx.save(); ctx.lineCap = "butt";
+    for (let k = 0; k < 3; k++) {
+      const a0 = -Math.PI / 2 + k * (TAU / 3) + 0.12, a1 = a0 + TAU / 3 - 0.24;
+      ctx.lineWidth = ready ? 2.2 : 1.2; ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.beginPath(); ctx.arc(p.x, p.y, 11, a0, a1); ctx.stroke();
+      const fill = k < ch.tier ? 1 : k === ch.tier ? frac : 0;
+      if (fill > 0) { ctx.strokeStyle = ready ? "#fff" : "rgba(160,235,255,0.95)"; ctx.beginPath(); ctx.arc(p.x, p.y, 11, a0, a0 + (a1 - a0) * fill); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+function drawEffects() {
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (const q of G.parts) { ctx.globalAlpha = Math.min(1, q.life / 0.4); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, q.sz, q.sz); }
+  ctx.globalAlpha = 1; ctx.lineWidth = 0.7;
+  for (const q of G.streaks) { ctx.strokeStyle = `rgba(255,220,180,${q.life * 1.6})`; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * 0.04, q.y - q.vy * 0.04); ctx.stroke(); }
+  for (const r of G.rings) { ctx.lineWidth = 1.2 * (r.life / r.max) + 0.3; ctx.strokeStyle = `rgba(200,240,255,${r.life / r.max})`; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, TAU); ctx.stroke(); }
+  ctx.restore();
+}
+function hudFont(px, weight = 600) { return `${weight} ${px}px "Chakra Petch", system-ui, sans-serif`; }
+function drawHud() {
+  ctx.fillStyle = "#06070c"; ctx.fillRect(0, 0, W, TOP); ctx.fillStyle = "#2a2c35"; ctx.fillRect(0, TOP - 0.5, W, 0.5);
+  ctx.textBaseline = "middle"; ctx.fillStyle = "#eeebe3"; ctx.font = hudFont(7);
+  ctx.textAlign = "left"; ctx.fillText(String(G.score).padStart(6, "0"), 6, 8.5);
+  ctx.fillStyle = "#a9a79f"; ctx.font = hudFont(6, 400); ctx.fillText(`HI ${String(Math.max(G.hi, G.score)).padStart(6, "0")}`, 42, 8.5);
+  const bar = curBar(), sec = sectionAt(bar), beat = Math.floor(bt / SPB) % 4;
+  ctx.textAlign = "right"; ctx.fillStyle = "#eeebe3"; ctx.fillText(`${sec.name} ${sec.i + 1}/${sec.len}`, W / 2 - 14, 8.5);
+  for (let k = 0; k < 4; k++) {
+    const h = k === 0 ? 9 : 6, x = W / 2 - 8 + k * 7, y = 8 - h / 2;
+    ctx.strokeStyle = "#eeebe3"; ctx.lineWidth = 0.6; ctx.strokeRect(x + 0.3, y + 0.3, 5, h);
+    if (k === beat) { ctx.fillStyle = "#eeebe3"; ctx.fillRect(x + 0.3, y + 0.3, 5, h); }
+  }
+  ctx.textAlign = "left";
+  glyph(ctx, G.weapon, W - 150, 5, 12, 6);
+  for (let k = 0; k < 3; k++) { ctx.strokeStyle = "#eeebe3"; ctx.lineWidth = 0.5; ctx.strokeRect(W - 134 + k * 5, 6, 3, 4); if (k < G.level) { ctx.fillStyle = "#eeebe3"; ctx.fillRect(W - 134 + k * 5, 6, 3, 4); } }
+  for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(W - 112 + k * 7, 8, 2.3, 0, TAU); ctx.lineWidth = 0.6; ctx.strokeStyle = "#eeebe3"; ctx.stroke(); if (k < G.voices) { ctx.fillStyle = "#eeebe3"; ctx.fill(); } }
+  for (let k = 0; k < Math.min(G.ships, 5); k++) { const x = W - 90 + k * 8; ctx.fillStyle = "#eeebe3"; ctx.beginPath(); ctx.moveTo(x + 5, 8); ctx.lineTo(x, 5); ctx.lineTo(x, 11); ctx.closePath(); ctx.fill(); }
+  // Pause and sound live top right in the game; drawn here as their shapes.
+  ctx.fillStyle = "#a9a79f"; ctx.fillRect(W - 30, 5, 1.5, 6); ctx.fillRect(W - 27, 5, 1.5, 6);
+  ctx.beginPath(); ctx.moveTo(W - 18, 6.5); ctx.lineTo(W - 16, 6.5); ctx.lineTo(W - 13, 4.5); ctx.lineTo(W - 13, 11.5); ctx.lineTo(W - 16, 9.5); ctx.lineTo(W - 18, 9.5); ctx.closePath(); ctx.fill();
+  if (muted) { ctx.strokeStyle = "#a9a79f"; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(W - 11, 5.5); ctx.lineTo(W - 7, 10.5); ctx.moveTo(W - 7, 5.5); ctx.lineTo(W - 11, 10.5); ctx.stroke(); }
+  else { ctx.strokeStyle = "#a9a79f"; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(W - 12, 8, 2.5, -0.9, 0.9); ctx.stroke(); }
+}
+function drawTouch() {
+  if (!touch.on || !human) return;
+  ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = "#fff"; ctx.lineWidth = 0.8;
+  if (touch.stick !== null) { ctx.beginPath(); ctx.arc(touch.sx, touch.sy, 14, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(touch.sx + clamp(touch.kx - touch.sx, -14, 14), touch.sy + clamp(touch.ky - touch.sy, -14, 14), 5, 0, TAU); ctx.fillStyle = "#fff"; ctx.fill(); }
+  ctx.beginPath(); ctx.arc(W - 22, H - 26, 14, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(W - 58, H - 16, 10, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = 0.8; ctx.fillStyle = "#fff"; ctx.font = hudFont(5); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("CHARGE", W - 22, H - 26); ctx.fillText("ECHO", W - 58, H - 16);
+  ctx.restore();
+}
+function draw() {
+  ctx.setTransform(S, 0, 0, S, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#04050a"; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (G.shake > 0) ctx.translate(Math.round(rnd(-1, 1) * G.shakeM), Math.round(rnd(-1, 1) * G.shakeM));
+  ctx.beginPath(); ctx.rect(0, TOP, W, H - TOP); ctx.clip();
+  if (opts.backdrop !== "scope") drawGrid();
+  if (opts.backdrop !== "grid") drawScope();
+  if (G.banner.t > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, G.banner.t) * 0.22; ctx.fillStyle = "#eeebe3"; ctx.font = `${G.banner.text.length > 6 ? 30 : 40}px "${opts.font}", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(G.banner.text, W / 2, (TOP + H) / 2); ctx.restore(); }
+  drawTerrain();
+  drawEffects();
+  for (const k of G.pickups) { if (k.kind === "patch") drawPatch(k); else { spr("voice", k.x, k.y, "base", 0.75); ctx.strokeStyle = "#fff"; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(k.x, k.y, 7 + beatEnv(), 0, TAU); ctx.stroke(); } }
+  for (const f of G.foes) drawFoe(f);
+  drawPShots();
+  drawPlayer();
+  for (const s of G.eshots) drawShot(ctx, s.kind, s.x, s.y, Math.atan2(s.vy, s.vx), s.kind === "ring" ? beatEnv() : 0);
+  for (const f of G.foes) if (f.x > W - 2) { const y = clamp(f.y, TOP + 6, H - 6); if (Math.floor(bt * 8) % 2) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(W - 9, y); ctx.lineTo(W - 3, y - 4); ctx.lineTo(W - 3, y + 4); ctx.closePath(); ctx.fill(); } }
+  ctx.font = hudFont(6); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const q of G.pops) { ctx.globalAlpha = Math.min(1, q.life * 2); ctx.fillStyle = "#07060c"; ctx.fillText(q.text, q.x + 0.5, q.y + 0.5); ctx.fillStyle = "#fff"; ctx.fillText(q.text, q.x, q.y); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  drawHud();
+  drawTouch();
+  if (!human) { ctx.font = hudFont(6); ctx.textAlign = "center"; ctx.fillStyle = "rgba(238,235,227,0.75)"; ctx.fillText("DEMO · click to play", W / 2, H - 5); }
+  if (paused) { ctx.fillStyle = "rgba(4,5,10,0.7)"; ctx.fillRect(0, TOP, W, H - TOP); ctx.fillStyle = "#fff"; ctx.font = `20px "${opts.font}", sans-serif`; ctx.textAlign = "center"; ctx.fillText("PAUSED", W / 2, H / 2); }
+}
+
+// ---- Loop ----
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!paused) {
+    if (ac && ac.state === "running") {
+      const target = ac.currentTime - origin;
+      if (Math.abs(target - bt) < 0.25) bt = Math.max(bt, target);
+      else { bt += dt; origin = ac.currentTime - bt; nextStep = curStep() + 1; }
+    } else bt += dt;
+    const step = curStep();
+    if (step - lastStep > 8) lastStep = step - 1;
+    while (lastStep < step) onStep(++lastStep);
+    update(dt);
+  } else if (ac) { origin = ac.currentTime - bt; nextStep = curStep() + 1; }
+  draw();
+  requestAnimationFrame(frame);
+}
+newGame();
+requestAnimationFrame(frame);
+document.addEventListener("visibilitychange", () => { if (document.hidden && human) paused = true; });
+
+// ---- Page controls ----
+function syncSeg() {
+  document.querySelectorAll("[data-weapon]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.weapon === G.weapon)));
+  document.querySelectorAll("[data-level]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.level) === G.level)));
+  document.querySelectorAll("[data-back]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.back === opts.backdrop)));
+  document.querySelectorAll("[data-font]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.font === opts.font)));
+  document.documentElement.style.setProperty("--display", `"${opts.font}", "Chakra Petch", system-ui, sans-serif`);
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-weapon],[data-level],[data-back],[data-font],[data-jump]");
+  if (!b) return;
+  if (b.dataset.weapon) G.weapon = b.dataset.weapon;
+  if (b.dataset.level) G.level = Number(b.dataset.level);
+  if (b.dataset.back) opts.backdrop = b.dataset.back;
+  if (b.dataset.font) opts.font = b.dataset.font;
+  if (b.dataset.jump) jumpTo(Number(b.dataset.jump));
+  save(); syncSeg();
+});
+document.getElementById("music-btn").addEventListener("click", () => { initAudio(); if (muted) setMuted(false); });
+document.getElementById("mute-btn").addEventListener("click", () => { initAudio(); setMuted(!muted); });
+setMuted(muted);
+syncSeg();
+}
+</script>
+</body>
+</html>
