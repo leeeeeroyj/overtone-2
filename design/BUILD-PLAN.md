@@ -6,46 +6,42 @@ This file is the resume point. Read **Status** first.
 
 ## Status
 
-**2026-12-04: M6 (HUD, music and feedback) built and committed without a play checkpoint, as the user asked.**
+**2026-12-04: M7 (touch and mobile): 7.1 built and committed; 7.2 (a real phone) waits on the user.**
 
 - **Done:**
-  - **6.1 HUD:** the Voices (two rings, filled for each you have) after the level pips, and a speaker beside II that toggles the sound and shows its state (waves or a cross: shape, not colour). Each stage can give a section a hint, shown under its banner as the section starts:
-    - **I, boss:** SHOOT THE CORE WHEN IT OPENS;
-    - **II, build:** THE WALLS CLOSE IN; **boss:** FLY THROUGH THE GAP;
-    - **III, drop:** WHAT GOT PAST COMES BACK · CATCH THE ECHO BEHIND YOU (this answers M5's open point); **boss:** EVERY ATTACK COMES TWICE;
-    - **IV, verse:** TURRETS FIRE AS THE LIGHT REACHES THEM; **drop:** THE LIGHT RUNS DOUBLE;
-    - **V, boss:** DOTTED COLUMNS TURN SOLID.
-  - **6.2 Music and sound:**
-    - **Title theme** (`songs/title.ts`): Stage I's chords and arpeggio at 96 BPM, a soft pad, a low root and an echoed triangle arpeggio, no drums, on the same band engine. It starts once a key or click unlocks the audio, and the title bobs on its beat. M and a speaker icon (top left) mute it there too.
-    - **Stingers:** game over (the chord on a detuned saw pad, its filter closing to nothing) and, after it, a new high score (the major chord climbing). Game over already stopped the music.
-    - **Mute fixed** (a bug since M2): Phaser's `sound.mute` getter reads the mute node's gain, which changes only when the audio thread next renders. So `toggleMute` stored the old state, and mute never survived a reload. The game now keeps its own flag (`isMuted()`), which also drives what the synth plays.
-  - **6.3 Juice:** a soft white flash when a ship or a boss is lost. Under reduced motion there's no flash and no shake, a third of the particles and streaks, and the title holds still (the chirps' beat hop and the grid's beat pulse were already off).
-  - The unused `BPM` constant is gone; the title follows its own theme's clock.
+  - The touch controls (floating stick, CHARGE, ECHO, II, auto-fire) and the portrait notice already existed from M3–M4. M7 adds the one piece that was missing: turning the phone upright mid-run pauses it. A `matchMedia('(orientation: portrait) and (pointer: coarse)')` change listener is added in `create` and removed on shutdown. Turning back to landscape leaves the run paused until RESUME.
+  - M7 also adds the first touch test.
 - **Verified:**
-  - `npm run build` is clean. m1 9/9, m2 35/35, m3 43/43, m4 28/28, m5 39/39, pause-hi 30/30.
-  - **m2's spectrum check** muted by setting `sound.mute` directly, which bypasses the game's mute. It now uses the game's own toggle (changed openly).
-  - **`node tools/m6-test.mjs . <out>` passes 17/17.** It checks:
-    - every one of the 26 sounds in `sfx.ts` is called from somewhere else in `src` (read from the source, so a new sound without a caller fails);
-    - the title theme starts after a key, with no drums;
-    - M mutes it and the theme stops scheduling; it stays muted after a reload; the title's speaker turns it back on;
-    - the theme stops when the stage starts;
-    - the HUD's Voices, and its speaker toggling (stored);
-    - Stage I's boss hint under its banner, and every stage having a hint;
-    - the music holding while paused;
-    - a ship lost flashing and shaking, and a kill shattering;
-    - game over stopping the music with its stinger, then the new-high-score stinger; a continued run's game over without it;
-    - **under emulated reduced motion:** the title still, no flash or shake on a ship lost, exactly a third of the particles.
-  - **Prove-It:** the mute checks were red before the fix (stored '0' while muted) and green after.
-  - **Mutations:** six; each was caught, and a no-change control stayed green: the old stale-read mute, no game-over stinger, the new-high stinger always, a flash under reduced motion, no title theme, the title bobbing under reduced motion.
-  - Screenshots looked at: the HUD with Voices and speaker, Stage I's boss hint, the title muted.
+  - `npm run build` is clean. m1 9/9, m2 35/35, m3 43/43, m4 28/28, m5 39/39, m6 17/17, pause-hi 30/30.
+  - **`node tools/m7-test.mjs . <out>` passes 15/15 at both 844×390 and 932×430.** It drives CDP touch events with mobile emulation, and runs each size in its own process. It checks:
+    - a touch on the title's speaker mutes without starting (this closes M6's review note), and a touch elsewhere starts;
+    - the stick, CHARGE and ECHO are on screen and at least 24 CSS px in radius;
+    - the stick flies the craft up and right as the thumb drags, and stops when the thumb lifts;
+    - the craft fires by itself;
+    - CHARGE held for two beats and let go fires a beam; ECHO tapped sends the Echo out;
+    - II pauses and hides the controls; RESUME resumes;
+    - turning upright shows the notice and pauses, and turning back keeps the pause;
+    - ten seconds of Stage I played by a weaving thumb score points and reach bar 5;
+    - CONTINUE by touch restarts the stage.
+  - **Mutations:** four; each was caught, and a no-change control stayed green: no pause on turning upright, the title's speaker ignoring touch, the stick below thumb size (caught at 844×390 only, since at 932×430 the halved stick still clears 24 px), and buttons ignoring taps.
+  - Screenshots looked at: the controls in the side bars, Stage I played by touch, game over at 932×430.
 - **Code review (five axes):**
-  - **Correctness:** the title's new `pointerdown` handler doesn't pile up on repeat visits (Phaser's `InputPlugin.shutdown` removes all listeners). A touch on the title's speaker should mute instead of starting; that was checked by reading, not by a test, so M7's touch test covers it.
-  - **Readability:** a stale comment on the stage select ("not built yet") was fixed.
-  - **Architecture:** the title reuses `Band` and `BeatClock`, with no second scheduler. `StageScene` grew by 7 lines.
-  - **Security:** one stored value (`overtone-2-muted`), read and written in try/catch.
-  - **Performance:** frame times unchanged (m2 16.6, m3 16.7, m5 16.7 ms).
-- **For the user to judge:** the title theme, the two stingers, the hints' wording, and whether the flash is too much.
-- **Next:** M7, touch and mobile. M7.2 needs your phone on a local network URL: that's the one question to ask.
+  - **Correctness:** the orientation listener is removed on shutdown, and it pauses only on turning upright.
+  - **Readability:** the change is three lines and a comment.
+  - **Architecture:** it reuses `setPaused`.
+  - **Security:** nothing new is stored or sent.
+  - **Performance:** frame times unchanged.
+- **For M9's polish:** at 844×390 the top bar's small text (HI, the section counter) is about 7 CSS px tall.
+- **7.2, waiting:** playing on a real phone needs the dev server reachable on the local network. This was asked of the user rather than done.
+
+**M6 (2026-12-04):** committed as `5165dca`. Changes:
+- the HUD's Voices, speaker and section hints;
+- the title theme, mutable on the title;
+- the game-over and new-high stingers;
+- a flash when a ship or boss is lost; nothing moving under reduced motion;
+- mute now persists (Phaser's `sound.mute` getter lags behind the audio thread; the game keeps its own flag).
+
+m6-test has 17 checks. Left for the user to judge: the theme, the stingers, the hints' wording, the flash.
 
 **M5 (2026-12-04):** committed as `5f18417` without a play checkpoint (as asked): Stages II–V with their set pieces and four bosses on a shared `Boss` base, the weapon carried between stages. m5-test (39 checks, the chaos cap on a pilot run). Left for the user to judge: Stage III's rear-Echo drop, the bosses' looks, the four songs.
 
@@ -85,7 +81,7 @@ Next: on the user's go-ahead, milestone 1.
 2. `git status` and `git config user.email` (must be the leeeeeroyj noreply address); `ls .git/hooks/pre-commit .git/hooks/pre-push`.
 3. Load only what the current milestone needs: its section below, the files it names, and the copy-map rows it uses.
 4. The concept sheet's script is the reference for the pilot, the fire table, the spring grid and pixel shatter. Read it instead of re-deriving them.
-5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1–6 and `node tools/pause-hi-test.mjs . <out>` (each starts its own dev server on its own port, beside any running one). Dev hooks: `?arena` (the roster on a loop), `?boss` (two bars before the boss).
+5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1–7 and `node tools/pause-hi-test.mjs . <out>` (each starts its own dev server on its own port, beside any running one). Dev hooks: `?arena` (the roster on a loop), `?boss` (two bars before the boss).
 
 ---
 
@@ -809,3 +805,9 @@ None open. The review questions were answered on 2026-12-04 (Decisions).
   - **incremental-implementation:** the slices were sounds, title, HUD, juice, then the test. Each typechecked before the next; the test came last.
   - **code-review-and-quality:** mutations, and a read of the diff for listener leaks and stale comments.
   - **context-engineering:** this Status entry; M5's was condensed to its commit.
+- **M7 (2026-12-04):**
+  - **test-driven-development:** the new m7 test passed on its first run, so mutations, not a red run, proved it can fail. Removing the orientation listener turned it red.
+  - **incremental-implementation:** one small source change, then the test.
+  - **code-review-and-quality:** mutations and a diff read. The stick mutation showed one size alone wouldn't have caught it, which justifies testing both sizes.
+  - **context-engineering:** this entry; M6 condensed.
+  - **source-driven-development** added nothing new: `matchMedia` change events are standard, and the CDP touch and emulation calls were already in the harness.

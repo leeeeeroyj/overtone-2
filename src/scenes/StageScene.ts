@@ -137,6 +137,9 @@ export class StageScene extends Phaser.Scene {
   private echoImg!: Phaser.GameObjects.Image;
   private voiceImgs!: Phaser.GameObjects.Image[];
   private readonly onHide = () => document.hidden && this.setPaused(true);
+  /** A phone turned upright mid-run pauses (the page shows TURN YOUR PHONE SIDEWAYS over the game). */
+  private readonly upright = window.matchMedia?.('(orientation: portrait) and (pointer: coarse)');
+  private readonly onTurn = () => this.upright?.matches && this.setPaused(true);
   private gfx!: Record<
     'grid' | 'spectrum' | 'terrain' | 'edge' | 'pickups' | 'pshots' | 'beams' | 'boss' | 'glow' | 'charge' | 'eshotGlow' | 'eshots',
     Phaser.GameObjects.Graphics
@@ -222,8 +225,10 @@ export class StageScene extends Phaser.Scene {
     touchControls.show(true);
     this.scene.launch('hud');
     document.addEventListener('visibilitychange', this.onHide);
+    this.upright?.addEventListener('change', this.onTurn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       document.removeEventListener('visibilitychange', this.onHide);
+      this.upright?.removeEventListener('change', this.onTurn);
       this.sfx.chargeStop();
       touchControls.show(false);
       this.scene.stop('hud');
