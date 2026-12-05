@@ -14,7 +14,7 @@ A side-scrolling shooter set inside a giant synthesizer, where five stages are f
 ![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-![Overtone 2: the craft, with a Voice above and below it and the Echo on its nose, fires through a drop in the Sequencer stage, a deck of turrets lit along the floor, rings and squares in the air and an enemy bursting into pixels](docs/screenshot.png)
+![Overtone 2: the craft, with a Voice above and below it and the Echo on its nose, fires a spread of square pulses through a drop in the Sequencer stage. A Carrier drifts in on the right, a turret flashes white on the floor's lit deck, and the music's spectrum stands in the floor and ceiling](docs/screenshot.png)
 
 </div>
 

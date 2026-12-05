@@ -40,6 +40,7 @@ This file is the resume point. Read **Status** first.
   - **The mid-screen section hint** is 12 px (10.3 CSS px at 844×390).
   - **The Echo-loose label** can be clipped by a Mixer fader column.
   - **A real-phone play (7.2)** is still to do.
+  - **Attract mode shows no spectrum:** it makes no AudioContext (Arcadia's rule), and the bars read the live analyser. So Arcadia's TV, its still and its loop show flat floors. The README hero was restaged with the music playing, so it shows. Whether attract should fake the bars is the user's call.
 
 **M8 (2026-12-04):** committed as `8fa41b5`. Attract mode (`?attract`, `?attract&seed=<n>`) plays silent demos with `src/pilot.ts`, and attract-test passes 14/14. Its heap check takes the floor of six samples, because one sample against one failed with no leak. The pilot probe it enabled found criterion 4 failing in boss fights (resolved in M9).
 
