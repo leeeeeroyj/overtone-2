@@ -6,7 +6,7 @@ This file is the resume point. Read **Status** first.
 
 ## Status
 
-**2026-12-05: M9 (polish) done: the game is complete, committed and published (C3–C8).**
+**2026-12-05: M9 (polish) done: the game is complete, committed and published (C3–C8, results in Decisions).**
 
 - **The user played the thinned bosses:** "challenging, but really fun". No further balance changes.
 - **Criterion 4:**
@@ -761,6 +761,18 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
   - **Mouse:** fire and charge only; no steering.
   - **Hit ladder:** a sent-out Echo counts as gone when a hit lands. Accepted as a fair risk.
 - **2026-12-05: Publish** (user): GitHub is enabled. Push to `leeeeeroyj/overtone-2`, configure it per Part C, and add the game to Arcadia, as leeeeeroyj only.
+  - **C3:** the repo existed, empty and public; its description and homepage are set. Pages is `build_type=workflow` with `https_enforced: true`, at https://leeeeeroyj.github.io/overtone-2/. The first deploy (`9e649df`) succeeded and serves.
+  - **C4, verified 2026-12-05:**
+    - wiki and projects off, delete-branch-on-merge on;
+    - topics: phaser, typescript, browser-game, shmup, rhythm-game;
+    - vulnerability alerts on;
+    - secret scanning and push protection on;
+    - Actions limited to GitHub-owned, with the workflow token `read` and no PR approvals;
+    - ruleset "Protect main" active (no deletion, no force-push);
+    - the only collaborator is leeeeeroyj;
+    - no deploy keys, webhooks, Actions secrets or variables.
+  - **C5:** licence detected as MIT, holder leeeeeroyj.
+  - **C8:** Arcadia `cce6cdf` (entry, Michroma, still from seed 3, 8 s loop from the live build with seed 3). Its deploy succeeded. Checked locally: desktop runs `../overtone-2/?attract` in the TV with no errors, and a touch phone plays the loop.
 - **2026-12-05: Criterion 4 for bosses** (user). The pilot probe found every boss's phrase 2 over 24 shots (peaks 25–36), and the Tone, whose fight the user called fun at M4, peaks at 29. The user chose: bosses may peak at 30 but spend no more than 2 s over 24 per fight. The stages keep 24. The outliers are thinned: Playhead (36, 10.7 s over), the Repeater (31, 3.0 s) and Stage IV's turret drop (25).
 
 ### Performance ledger
