@@ -6,33 +6,42 @@ This file is the resume point. Read **Status** first.
 
 ## Status
 
-**2026-12-04: M8 (attract mode) built and committed. Session stopped here at the user's request.**
+**2026-12-05: M9 (polish) done: the game is complete, committed and published (C3–C8).**
 
-- **Done:**
-  - `?attract` (`?attract&seed=<n>` repeats a demo) skips the title and plays a silent demo with no input, nothing saved and no AudioContext.
-  - `src/pilot.ts`:
-    - `demoFor(seed)` picks the stage (the seed's turn through the five), then a drop (from two bars before it) or the boss (from a bar and a half before), plus a weapon (wave, level 2–3, 0–2 Voices).
-    - `Pilot` is ported from v1's pilot to v2's world. It takes a loose Echo or a pickup and lines up with the nearest enemy, or with the boss. Of the heights it could fly to, it picks the nearest one clear of shots in the next 0.6 s, solid sweeps, boss hazards and the frame. It also sends the Echo out and calls it back, and charges every eight beats.
-  - **Each demo:**
-    - plays its first 2.5 s unseen;
-    - ends after 40 s of wall clock, at a game over (with no panel), or after a stage clear, and the next seed starts;
-    - starts its boss at half health so it can fall.
-  - **The stage's controls** are now `Pick<Controls, 'read'>`, either the player's or the pilot. `setPaused` does nothing in attract mode.
+- **The user played the thinned bosses:** "challenging, but really fun". No further balance changes.
+- **Criterion 4:**
+  - `tools/balance-probe.mjs` asserts it, with bosses at half health so phrase 2 is always measured.
+  - **Thinned, phrase 2 only:**
+    - the Repeater's needles are a round, and its second copy skips the fan;
+    - the Playhead's light hops two cells at a time, firing on every other sixteenth, with one fan fewer;
+    - Resonance fires its first needles from one tip;
+    - Stage IV's drop lost a Thumper.
+  - **Boss peaks (s over 24):** I 28 (1.0), II 25 (0), III 21 (0), IV 23–24 (0), V 25–26 (0.8).
+- **The HUD:**
+  - its top-bar and boss-bar labels went from 10–11 px to 13;
+  - at 844×390 they're 11.1 CSS px, up from 8.6–9.4;
+  - m7 asserts at least 11 at both phone sizes.
+- **Attract (M8's leftovers):**
+  - **Mutations:** the pilot swap was caught; "demos never end" and "pause in attract" weren't, because boss clears end demos and input is off.
+  - **Two checks added,** and each now fails under its mutation: a hidden tab doesn't pause a demo, and a demo ends when its time is up.
+  - **Screenshots:** looked at; fine.
+- **Published:**
+  - `README.md`, with the hero (`docs/screenshot.png`, Stage IV's drop);
+  - the MIT `LICENSE`;
+  - the Pages workflow;
+  - the repo lockdown, verified (Decisions);
+  - Arcadia's entry, still and loop.
 - **Verified:**
-  - **`node tools/attract-test.mjs . <out>` passes 14/14.** This is v1's test, copied. Its per-game block changed: `__overtone2`, ports 5273/9383, `pshots` for the core verb, and `playing` reads the HUD scene, since v1's `registry.get('hud')` doesn't exist in v2.
-  - **Heap check fixed openly:** it compared one 10 s sample with one 60 s sample. The live working set swings about 2 MB of 9 within a demo, so it failed 3 runs in 4 with no leak. A 30-demo restart probe showed flat texture and display-object counts and no heap trend. The check now takes the floor of six samples over 3 s at each point, with the 10% threshold unchanged. Three runs gave 6.5–7.1%. A planted leak of about 2 MB a minute fails it (28.5%). A planted 0.7 MB leak passes, but that's the 10% threshold's sensitivity, the same as before.
-  - Earlier suites: see the M8 commit (all rerun before it).
-  - **Not done, given the stop:** mutations of the attract wiring, and a look at the attract screenshots.
-- **Found by the pilot probe, open: criterion 4 (the chaos cap) fails in boss fights.** This is a scratch probe: the pilot plays each stage from bar 0 through its boss, mortal, with 99 ships.
-  - **Peak enemy shots before the boss:** 8, 19, 20, 25, 18.
-  - **Peak enemy shots in the boss fight,** all in phrase 2 (needles, squares, rings): 19, 28, 32, 37, 25.
-  - **Deaths:** I 0, II 2, III 0, IV 1, V 4. The pilot downs bosses I and II, but leaves III–V at 2–10% health by bar 110.
-  - M5 asserted the cap only up to bar 72, with a simpler pilot, so it never saw the bosses. Criterion 4 says "across an autopilot run of all five stages", so bosses count.
-- **Next (M9, first thing):** decide with the user how to meet criterion 4. The options:
-  - thin phrase 2 of bosses II–V, and Stage IV's turret drop, to 24 shots or fewer;
-  - or the user changes the criterion for bosses.
+  - **Every suite passes:** m1 9, m2 35, m3 43, m4 28, m5 42, m6 17, m7 16 at both sizes, pause-hi 30, attract 16, balance 11.
+  - **The probe** passed 8 runs in a row.
+- **Open (small):**
+  - **The probe isn't fully deterministic** (real-time warm-up). Once in ten runs, Stage V peaked at 25 before its boss for 0.1 s.
+  - **The attract heap check can fail under heavy CPU load.** Alone it passed every run (−3.0 to 8.3%).
+  - **The mid-screen section hint** is 12 px (10.3 CSS px at 844×390).
+  - **The Echo-loose label** can be clipped by a Mixer fader column.
+  - **A real-phone play (7.2)** is still to do.
 
-  Then make the probe a tool (`tools/balance-probe.mjs`, the plan's "balance probe") that asserts criterion 4 with `Pilot`. Then the rest of M9.
+**M8 (2026-12-04):** committed as `8fa41b5`. Attract mode (`?attract`, `?attract&seed=<n>`) plays silent demos with `src/pilot.ts`, and attract-test passes 14/14. Its heap check takes the floor of six samples, because one sample against one failed with no leak. The pilot probe it enabled found criterion 4 failing in boss fights (resolved in M9).
 
 **M7 (2026-12-04):** committed as `3646854`. Turning a phone upright mid-run pauses it, and m7-test (15 checks, at both 844×390 and 932×430) plays the game by CDP touch. **7.2 (a real phone) was skipped by the user for now.** Noted for M9: the top bar's small text is about 7 CSS px tall at 844×390.
 
@@ -83,7 +92,7 @@ Next: on the user's go-ahead, milestone 1.
 2. `git status` and `git config user.email` (must be the leeeeeroyj noreply address); `ls .git/hooks/pre-commit .git/hooks/pre-push`.
 3. Load only what the current milestone needs: its section below, the files it names, and the copy-map rows it uses.
 4. The concept sheet's script is the reference for the pilot, the fire table, the spring grid and pixel shatter. Read it instead of re-deriving them.
-5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1–7, `node tools/pause-hi-test.mjs . <out>` and `node tools/attract-test.mjs . <out>` (each starts its own dev server on its own port, beside any running one). Dev hooks: `?arena` (the roster on a loop), `?boss` (two bars before the boss).
+5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1–7, `node tools/pause-hi-test.mjs . <out>` `node tools/attract-test.mjs . <out>` and `node tools/balance-probe.mjs . <out>` (each starts its own dev server on its own port, beside any running one). Dev hooks: `?arena` (the roster on a loop), `?boss` (two bars before the boss).
 
 ---
 
@@ -344,6 +353,16 @@ Song form: intro 4 bars, verse 16, build 8, drop 16, break 8, build 4, drop 16, 
   - respawn in place;
   - one-press CONTINUE.
 
+**At M9 (2026-12-05), answered again:**
+- **A beginner enjoys it within a minute?** Not tested with a beginner. The user, playing every stage, found it "challenging, but really fun". Stage I still brings the band in one part at a time, and the hit ladder means the first few hits cost power, not ships.
+- **Depth for experts?** All five are in: resonant release (double points), Echo placement (parked in an open boss, or behind you in Stage III's drop), the Patch's facets, the 10,000 no-hit bonus, and each boss's two phrases.
+- **Risk and reward close, clear, exciting?** Unchanged, and held in play.
+- **Simple controls, open to mastery?** Yes. Touch is proven by CDP touch at two phone sizes, but not on a real phone (7.2 was skipped).
+- **Deconstructed and rebuilt rather than copied?** Yes: the band, the song form, the duets and the five set pieces.
+- **Every system serves fun?** The Not doing list held; nothing was added outside the plan.
+- **Feels good moment to moment?** The user's verdict after play: "really fun".
+- **Failure quick and fair?** The half-beat warning (m2), respawn in place and one-press CONTINUE (pause-hi) hold. The chaos cap is now asserted through every boss fight (balance probe), so a hard moment is never an unreadable one.
+
 ---
 
 ## Spec
@@ -447,7 +466,7 @@ Scene members avoid Phaser built-in names (`sfx()`, not `sound()`). Comments onl
 1. **Distinct stages:** each stage's script runs 2:00–2:30 before its boss at its tempo (unit test on the song form), and each has its set piece (screenshot per drop). The user confirms the five feel different.
 2. **The fire rule holds:** in a test with the beat clock driven by hand, each part fires only on its steps. Each shot kind has a distinct draw function and hit radius, and every firing enemy is white for the half-beat before it fires.
 3. **Readable:** enemy shots draw at a depth above every effect and particle (asserted). No two roles differ by hue alone (sprite review list at M3).
-4. **Less chaos:** across an autopilot run of all five stages, at most 10 enemies and 24 enemy shots are ever on screen at once (asserted by the balance probe; config numbers, tuned openly if wrong).
+4. **Less chaos:** across an autopilot run of all five stages, at most 10 enemies are ever on screen at once. Before each boss there are at most 24 enemy shots on screen; in a boss fight, at most 30, and no more than 2 s in all over 24 (asserted by `tools/balance-probe.mjs`; changed for bosses on 2026-12-05, see Decisions).
 5. **Forgiving:** a hit with a Voice, a level or an attached Echo never costs a ship (test). A respawn is in place with 2 s of invulnerability. CONTINUE is one press.
 6. **The look:** the spring grid reacts to kills, charges and the kick; kills shatter into the sprite's pixels. Under reduced motion there's no shake, flash or bounce and a third of the particles.
 7. **Performance:** particles are capped in config. Headless frame time is recorded at M2 and M9 in a ledger here; the user reports no stutter on their machine.
@@ -741,6 +760,8 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
   - **Final boss:** the Mixer reuses parts of the earlier four bosses, not a fifth bespoke design.
   - **Mouse:** fire and charge only; no steering.
   - **Hit ladder:** a sent-out Echo counts as gone when a hit lands. Accepted as a fair risk.
+- **2026-12-05: Publish** (user): GitHub is enabled. Push to `leeeeeroyj/overtone-2`, configure it per Part C, and add the game to Arcadia, as leeeeeroyj only.
+- **2026-12-05: Criterion 4 for bosses** (user). The pilot probe found every boss's phrase 2 over 24 shots (peaks 25–36), and the Tone, whose fight the user called fun at M4, peaks at 29. The user chose: bosses may peak at 30 but spend no more than 2 s over 24 per fight. The stages keep 24. The outliers are thinned: Playhead (36, 10.7 s over), the Repeater (31, 3.0 s) and Stage IV's turret drop (25).
 
 ### Performance ledger
 
@@ -752,6 +773,7 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
 | 2026-12-04 | M3 | the arena, every part, fire held, 2 Voices, 360 frames | 16.6 ms | 16.7 ms | headless Chrome, SwiftShader (m3-test) |
 | 2026-12-04 | M4 | the Tone's fight (`?boss`), fire held, 360 frames | 16.7 ms | 16.8 ms | headless Chrome, SwiftShader |
 | 2026-12-04 | M5 | the Mixer's phrase 2, fire held, 360 frames | 16.6 ms | 16.7 ms | headless Chrome, SwiftShader (m5-test) |
+| 2026-12-05 | M9 | the Mixer's phrase 2 (thinned bosses), fire held, 360 frames | 16.9 ms | 16.8 ms | headless Chrome, SwiftShader (m5-test); no optimisation needed |
 
 ## Open questions
 
@@ -819,3 +841,11 @@ None open. The review questions were answered on 2026-12-04 (Decisions).
   - **incremental-implementation:** the pilot, then the wiring, then the test.
   - **source-driven-development** added nothing: no new Phaser APIs beyond those already used.
   - The pilot probe surfaced the chaos-cap miss that M5's narrower check let through.
+- **M9 (2026-12-05):**
+  - **test-driven-development:** the HUD size check and the Playhead cell check both went red first, then green with the fix. The Repeater and Resonance checks were proven by mutation.
+  - **debugging-and-error-recovery:** traced the probe's run-to-run spread to its real-time warm-up, and the Mixer's false pass to a pilot too slow to reach phrase 2. Fixed the probe, not the numbers.
+  - **code-review-and-quality:** attract mutations found two blind spots in the copied test, now covered. Reading the diff found that the Resonance change was unguarded.
+  - **incremental-implementation:** one boss at a time, measured by the probe after each.
+  - **source-driven-development** added nothing: no new APIs.
+  - **performance-optimization:** measured only. Frame time is flat, so there's nothing to optimise.
+  - **context-engineering:** this Status entry; M8 condensed.

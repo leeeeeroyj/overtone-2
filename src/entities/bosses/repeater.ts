@@ -14,7 +14,8 @@ const DELAY = [4, 8];
 export class Repeater extends Boss {
   static readonly CALLS: Calls = {
     1: [{ 0: ['rings'], 8: ['rings'] }, { 2: ['needles'], 10: ['needles'] }, { 0: ['sweep'] }],
-    2: [{ 0: ['rings'], 8: ['fan'] }, { 2: ['needles'], 10: ['needles'] }, { 0: ['sweep'], 8: ['rings'] }],
+    // Phrase 2's needles are one call, so with its two copies it plays a round.
+    2: [{ 0: ['rings'], 8: ['fan'] }, { 2: ['needles'] }, { 0: ['sweep'], 8: ['rings'] }],
   };
   protected readonly calls = Repeater.CALLS;
   protected shield = 26;
@@ -38,8 +39,9 @@ export class Repeater extends Boss {
 
   protected fire(atk: string, i: number, abs: number, craft: Point, out: Volley) {
     this.play(atk, this, i, abs, craft, out);
-    // The second copy (phrase 2) repeats everything but the sweep: three lines at once would be too many.
-    const copies = this.phrase === 2 && atk !== 'sweep' ? 2 : 1;
+    // The second copy (phrase 2) repeats everything but the sweep and the fan: three lines, or three fans, at once
+    // would be too many.
+    const copies = this.phrase === 2 && atk !== 'sweep' && atk !== 'fan' ? 2 : 1;
     for (let c = 0; c < copies; c++) this.pending.push({ at: abs + DELAY[c], copy: c, atk });
   }
 

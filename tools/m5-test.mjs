@@ -206,6 +206,7 @@ const OWN = {
       for (let j = 1; j < y.length; j++) if (y[j] - y[j - 1] > gap) { gap = y[j] - y[j - 1]; at = (y[j] + y[j - 1]) / 2; }
       ys.push({ gap, at: Math.round(at) }); }
     return ys;`);
+  check('  in phrase 2 the first needles come from one tip, the second from both', /^2:[1-3]needle 10:[4-6]needle/.test(fired(r, 10)), fired(r, 10));
   check('  each wall has a gap the craft fits through, and the gap moves', walls.every((w) => w.gap >= 32) && new Set(walls.map((w) => w.at)).size === 3, JSON.stringify(walls));
   },
   2: async (r) => {
@@ -214,12 +215,17 @@ const OWN = {
     JSON.stringify([1, 2, 3].map((b) => fired(r, b))));
   check('  in phrase 2 a second copy repeats it two beats later', fired(r, 9) === '0:3ring 4:3ring 8:7square+ring 12:4square',
     fired(r, 9));
+  check('  but not the fan (three fans at once would be too many)', !/^0:\d*square/.test(fired(r, 10)), fired(r, 10));
   check('  and nothing repeats into the rest bar', [4, 8, 12].every((b) => fired(r, b) === ''));
   },
   3: async (r) => {
   check('the Playhead: its step light runs down the column, a ring from each cell, every other sixteenth', fired(r, 1) === [0, 2, 4, 6, 8, 10, 12, 14].map((i) => `${i}:1ring`).join(' '),
     fired(r, 1));
-  check('  in phrase 2 every sixteenth', r.filter((x) => x.bar === 9 && x.n).length === 16, fired(r, 9));
+  // Needles that would start inside the rock are dropped, so only the kinds are compared, not the counts.
+  check('  in phrase 2 the light runs double, firing every other sixteenth: a ring, then needles', fired(r, 9).replace(/:\d+/g, ':') === [0, 2, 4, 6, 8, 10, 12, 14].map((i, k) => `${i}:${k % 2 ? 'needle' : 'ring'}`).join(' '),
+    fired(r, 9));
+  const cells = await run(`const b = s.boss, was = b.phrase; b.phrase = 2; const c = [0, 2, 4, 6, 8, 10, 12, 14].map((i) => b.cellAt(i)); b.phrase = was; return c;`);
+  check('  each from its own cell, down the even cells, then the odd', cells.join() === '0,2,4,6,1,3,5,7', cells.join());
   const col = await run(`const b = s.boss; b.open = false; return { top: b.onShield(b.x, b.y - 55, 2), off: b.onShield(b.x, b.y - 75, 2), aside: b.onShield(b.x - 30, b.y - 55, 2) };`);
   check('  the column is its shield, end to end', col.top && !col.off && !col.aside, JSON.stringify(col));
   },

@@ -79,13 +79,13 @@ export class HudScene extends Phaser.Scene {
     const t = (x: number, y: number, s: string, size: number, color: string, align: 'left' | 'center' | 'right' = 'left', title = false) =>
       label(this, x, y, s, size, color, { zoom: HUD_SCALE, align, title });
     this.score = t(12, 7, '', 14, TEXT.ink);
-    this.hi = t(86, 9, '', 11, TEXT.dim);
-    this.section = t(W / 2 - 26, 9, '', 11, TEXT.ink, 'right');
-    this.arena = t(W / 2 + 60, 9, 'ARENA', 11, TEXT.dim);
+    this.hi = t(86, 8, '', 13, TEXT.dim);
+    this.section = t(W / 2 - 26, 8, '', 13, TEXT.ink, 'right');
+    this.arena = t(W / 2 + 60, 8, 'ARENA', 13, TEXT.dim);
     this.banner = t(W / 2, H / 2 - 30, '', 28, TEXT.ink, 'center', true).setAlpha(0);
     this.hint = t(W / 2, H / 2 + 10, '', 12, TEXT.ink, 'center').setAlpha(0);
-    this.bossName = t(W / 2 - 150, H - 17, '', 10, TEXT.ink, 'right');
-    this.bossState = t(W / 2 + 154, H - 17, '', 10, TEXT.ink);
+    this.bossName = t(W / 2 - 150, H - 18, '', 13, TEXT.ink, 'right');
+    this.bossState = t(W / 2 + 154, H - 18, '', 13, TEXT.ink);
     this.clearTitle = t(W / 2, H / 2 - 50, '', 26, TEXT.ink, 'center', true).setDepth(6);
     this.clearLines = t(W / 2, H / 2 + 4, '', 13, TEXT.ink, 'center').setDepth(6).setLineSpacing(8);
     // The II icon pauses.

@@ -106,6 +106,17 @@ check('5. localStorage identical, and nothing written', (await storage()) === st
 const growth = (heap60 - heap10) / heap10;
 check('6. heap at 60 s within 10 % of 10 s', growth <= 0.1, `${(heap10 / 1e6).toFixed(1)} → ${(heap60 / 1e6).toFixed(1)} MB (${(growth * 100).toFixed(1)} %)`);
 
+// This game's own: hiding the tab doesn't pause a demo (nothing would ever unpause it; input is off, so this is the
+// only way in besides turning a phone upright), and a demo ends on its wall-clock limit (the boss clears and game
+// overs that also end demos would otherwise hide a broken limit).
+const hid = await evaluate(`(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange')); const p = ${S}.paused; delete document.hidden; return p; })()`);
+check('hiding the tab doesn\'t pause a demo', hid === false);
+const shown = await evaluate(GAME.demos);
+await evaluate(`import('/src/attract.ts').then(({ DEMO_SECS }) => { ${S}.demoTime = DEMO_SECS - 0.3; })`);
+const next = await until(() => evaluate(`${GAME.demos} > ${shown}`), 3000, 50).catch(() => false);
+check('a demo ends when its time is up', next);
+
 // 7. Any size: the whole game area inside the frame, filling one side.
 for (const [w, h] of [[320, 176], [832, 456]]) {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });

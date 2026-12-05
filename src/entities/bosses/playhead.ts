@@ -8,11 +8,14 @@ const CELLS = 8, PITCH = 15;
 
 /**
  * Stage IV's boss, the Playhead: a column of eight cells with a step light running down it. Each call is a lit cell
- * firing its programmed shot, one cell per two sixteenths (phrase 2: one a sixteenth, so the light runs double). The
- * column is its shield; only the core, in the middle, opens.
+ * firing its programmed shot, one cell per two sixteenths (phrase 2: the light runs double, hopping two cells at a
+ * time, down the even cells and then the odd). The column is its shield; only the core, in the middle, opens.
  */
 export class Playhead extends Boss {
-  /** Phrase 1 runs the light down the column once a bar, every other sixteenth; phrase 2 every sixteenth. */
+  /**
+   * Phrase 1 runs the light down the column once a bar, every other sixteenth. Phrase 2 runs it twice as fast, firing
+   * on every other sixteenth: a ring, then needles.
+   */
   static readonly CALLS: Calls = {
     1: [
       { 0: ['ring'], 2: ['ring'], 4: ['ring'], 6: ['ring'], 8: ['ring'], 10: ['ring'], 12: ['ring'], 14: ['ring'] },
@@ -20,8 +23,8 @@ export class Playhead extends Boss {
       { 0: ['sweep'], 8: ['square'], 12: ['square'] },
     ],
     2: [
-      Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i, [i % 4 === 3 ? 'needle' : 'ring']])),
-      { 2: ['needle'], 6: ['needle'], 10: ['needle'], 12: ['square'], 14: ['needle'] },
+      Object.fromEntries(Array.from({ length: 8 }, (_, k) => [k * 2, [k % 2 ? 'needle' : 'ring']])),
+      { 2: ['needle'], 6: ['needle'], 10: ['needle'], 14: ['needle'] },
       { 0: ['sweep'], 4: ['square'], 8: ['square'], 12: ['square'] },
     ],
   };
@@ -33,9 +36,9 @@ export class Playhead extends Boss {
     return this.y + (k - (CELLS - 1) / 2) * PITCH;
   }
 
-  /** The cell sixteenth `i` lights: down the column, twice a bar in phrase 2. */
+  /** The cell sixteenth `i` lights: down the column; in phrase 2 down the even cells, then the odd. */
   private cellAt(i: number) {
-    return this.phrase === 2 ? i % CELLS : Math.floor(i / 2);
+    return this.phrase === 2 ? (i - (i % 2)) % CELLS + (i >= CELLS ? 1 : 0) : Math.floor(i / 2);
   }
 
   protected fire(atk: string, i: number, abs: number, craft: Point, out: Volley) {

@@ -9,7 +9,7 @@ const NOTCH = [0.5, 0.35, 0.2, 0.35, 0.5, 0.65, 0.8, 0.65];
 /**
  * Stage II's boss, Resonance: a core in a resonant filter's lens. Its call is a wall of squares with a notch in it
  * that sweeps the cave from curtain to curtain (fly through the notch); then needles from the lens's tips, and the
- * bass's sweep. Phrase 2 doubles the walls and adds the arpeggio's throws.
+ * bass's sweep. Phrase 2 doubles the walls, fires the second needles from both tips, and adds the arpeggio's throws.
  */
 export class Resonance extends Boss {
   static readonly CALLS: Calls = {
@@ -29,7 +29,7 @@ export class Resonance extends Boss {
       const f = NOTCH[this.notches++ % NOTCH.length];
       this.curtain(out, this.x - 34, TOP + 30 + f * (HEIGHT - TOP - 60), i);
     } else if (atk === 'needles') {
-      for (const s of this.phrase === 2 ? [-1, 1] : [i < 8 ? -1 : 1]) this.needles(out, { x: this.x, y: this.y + s * 30 }, craft, i);
+      for (const s of this.phrase === 2 && i >= 8 ? [-1, 1] : [i < 8 ? -1 : 1]) this.needles(out, { x: this.x, y: this.y + s * 30 }, craft, i);
     } else if (atk === 'throw') this.throwTri(out, { x: this.x, y: this.y + 30 }, craft, i);
     else this.sweep(out, this, craft, abs);
   }

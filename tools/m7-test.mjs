@@ -54,6 +54,10 @@ const mid = await at(208, 120);
 await tap(mid.x, mid.y);
 await until(() => evaluate(`${G}.scene.isActive('stage') && ${S}.beat.time > 0.5`), 6000);
 check('a touch anywhere else starts', await evaluate(`${G}.scene.isActive('stage')`));
+// The HUD's labels in play (the top bar and the boss bar) are at least 11 CSS px, the usual floor for phone text.
+const hudText = await evaluate(`(() => { const h = ${G}.scene.getScene('hud'), k = ${G}.canvas.getBoundingClientRect().width / 832;
+  return Object.fromEntries(['score', 'hi', 'section', 'bossName', 'bossState'].map((n) => [n, +(parseFloat(h[n].style.fontSize) * k).toFixed(1)])); })()`);
+check('the HUD\'s labels are at least 11 CSS px', Object.values(hudText).every((v) => v >= 11), JSON.stringify(hudText));
 await sleep(400);
 
 // ---- The controls. ----
