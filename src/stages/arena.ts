@@ -1,4 +1,4 @@
-import type { Spawn } from './1';
+import type { Spawn } from './stage';
 
 /**
  * Dev only (`?arena`): the whole roster on a 16-bar loop, each part brought in alone first, then mixed, with a

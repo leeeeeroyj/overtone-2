@@ -1,10 +1,11 @@
-import { sectionAt, SONG_FORM } from '../stages/form';
+import { phraseBar, REST_BAR, sectionAt, SONG_FORM } from '../stages/form';
 import type { Song } from '../music';
 
 /**
  * Stage I, Oscillator: 128 BPM in A minor, Am F C G. Kick and hats in the intro; offbeat bass and a 16th arpeggio
  * in the verse; the build opens the filter, tightens a snare roll under a noise riser and drops the kick in its
- * last bar; the drop rolls the bass under a detuned saw pad; the break is pad and arpeggio over a thinned kick.
+ * last bar; the drop rolls the bass under a detuned saw pad; the break is pad and arpeggio over a thinned kick. The
+ * boss plays the drop, stripped to the kick in each rest bar of its phrase.
  */
 export const SONG_1: Song = {
   bpm: 128,
@@ -14,8 +15,12 @@ export const SONG_1: Song = {
   play(m, step, t) {
     const bar = Math.floor(step / 16), i = step % 16, sec = sectionAt(this.form, bar);
     const ct = m.chord(bar);
-    const n = sec.name, drop = n === 'DROP', build = n === 'BUILD', brk = n === 'BREAK', intro = n === 'INTRO';
+    const n = sec.name, boss = n === 'BOSS', drop = n === 'DROP' || boss, build = n === 'BUILD', brk = n === 'BREAK', intro = n === 'INTRO';
     const STEP = m.step, SPB = STEP * 4;
+    if (boss && phraseBar(sec.i) === REST_BAR) {
+      if (i % 4 === 0) m.kick(t);
+      return;
+    }
     const kickOut = (build && sec.i === sec.len - 1) || (brk && sec.i < 4);
     if (i % 4 === 0 && !kickOut) m.kick(t);
     if (i % 4 === 2) m.noise(drop ? 0.1 : 0.065, 0.05, 'highpass', 8000, t);

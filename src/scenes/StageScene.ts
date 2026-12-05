@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { BeatClock } from '../beat';
 import {
-  CHARGE, CHIRP, COLORS, DEPTH, FOES, GUN, HEIGHT, MAP, PLAY, PLAYER_ANGLE, RENDER_SCALE, RESONANT_WINDOW, SCROLL, SWEEP,
-  TERRAIN, TOP, VOICE, WAKE, WAVES, WIDTH, type FoeKind, type Wave,
+  BOSS, CHARGE, CHIRP, CLEAR, COLORS, DEPTH, FOES, GUN, HEIGHT, MAP, PLAY, PLAYER_ANGLE, RENDER_SCALE, RESONANT_WINDOW, SCROLL,
+  SWEEP, TERRAIN, TOP, VOICE, WAKE, WAVES, WIDTH, type FoeKind, type Wave,
 } from '../config';
-import { Controls, type ControlState } from '../controls';
+import { Controls, type ControlState, type Device } from '../controls';
 import { Effects } from '../effects';
+import { Tone } from '../entities/boss';
 import { Echo } from '../entities/echo';
 import { chirpFlock, fireFoe, ground, makeFoe, moveFoe, PART_OF, syncFoeImage, type Foe } from '../entities/foes';
 import { drawPickup, facetAt, makePickup, movePickup, touches, type Pickup } from '../entities/pickups';
@@ -16,9 +17,11 @@ import { Band, formStep } from '../music';
 import { firesAt, warnsAt } from '../parts';
 import { Sfx } from '../sfx';
 import { bakeSprites } from '../sprites';
-import { STAGE_1, type Spawn } from '../stages/1';
+import { newRun, saveReached, type Run } from '../run';
+import { STAGES } from '../stages/1';
 import { ARENA, ARENA_BARS } from '../stages/arena';
-import { sectionAt } from '../stages/form';
+import { formBars, sectionAt } from '../stages/form';
+import type { Spawn, Stage } from '../stages/stage';
 import { restoreMute, Synth, toggleMute } from '../synth';
 import { Spectrum } from '../spectrum';
 import { Terrain } from '../terrain';
@@ -45,6 +48,16 @@ export interface HudState {
   level: number;
   voices: number;
   arena: boolean;
+  paused: boolean;
+  device: Device;
+  /** Game over: the button chosen (0 CONTINUE, 1 TITLE), whether it takes input yet, and the high score. */
+  choice: number;
+  ready: boolean;
+  newHi: boolean;
+  eligible: boolean;
+  boss: { name: string; health: number; open: boolean } | undefined;
+  /** After the boss: the stage cleared, and the bonuses it paid. */
+  clear: { stage: string; lines: string[] } | undefined;
 }
 
 /**
@@ -89,6 +102,16 @@ export class StageScene extends Phaser.Scene {
   scripted!: boolean;
   /** Dev (`?arena`): the whole roster on a loop instead of Stage I's script. */
   arena!: boolean;
+  run!: Run;
+  stage!: Stage;
+  boss: Tone | undefined;
+  paused!: boolean;
+  /** Game over: the button chosen, and whether this run's score is a new high score. */
+  choice!: number;
+  newHi!: boolean;
+  /** Seconds since the boss died (-1 before), and the bonus lines the clear panel shows. */
+  clearT!: number;
+  private clearLines!: string[];
 
   private lastStep!: number;
   private nextExtra!: number;
@@ -97,12 +120,14 @@ export class StageScene extends Phaser.Scene {
   private forms!: Map<number, { killed: number; broken: boolean }>;
   private formId!: number;
   private controlState: ControlState | undefined;
+  private device: Device = 'kbm';
   private scroll!: number;
   private craftImg!: Phaser.GameObjects.Image;
   private echoImg!: Phaser.GameObjects.Image;
   private voiceImgs!: Phaser.GameObjects.Image[];
+  private readonly onHide = () => document.hidden && this.setPaused(true);
   private gfx!: Record<
-    'grid' | 'spectrum' | 'terrain' | 'edge' | 'pickups' | 'pshots' | 'beams' | 'glow' | 'charge' | 'eshotGlow' | 'eshots',
+    'grid' | 'spectrum' | 'terrain' | 'edge' | 'pickups' | 'pshots' | 'beams' | 'boss' | 'glow' | 'charge' | 'eshotGlow' | 'eshots',
     Phaser.GameObjects.Graphics
   >;
 
@@ -110,7 +135,11 @@ export class StageScene extends Phaser.Scene {
     super('stage');
   }
 
-  create() {
+  /** `run`: the stage to play and what carries into it (a new run from Stage I if left out). */
+  create(data: { run?: Run } = {}) {
+    this.run = data.run ?? newRun();
+    this.stage = STAGES[this.run.stage];
+    saveReached(this.run.stage);
     fitCamera(this, RENDER_SCALE);
     bakeSprites(this);
     restoreMute(this);
@@ -121,10 +150,16 @@ export class StageScene extends Phaser.Scene {
     this.voices = 0;
     this.wave = 'saw';
     this.level = 1;
-    this.score = 0;
+    this.score = this.run.score;
     this.hi = loadHi();
-    this.ships = PLAY.ships;
+    this.ships = this.run.ships;
     this.over = false;
+    this.paused = false;
+    this.choice = 0;
+    this.newHi = false;
+    this.boss = undefined;
+    this.clearT = -1;
+    this.clearLines = [];
     this.foes = [];
     this.eshots = [];
     this.sweeps = [];
@@ -137,15 +172,20 @@ export class StageScene extends Phaser.Scene {
     this.scripted = true;
     this.arena = import.meta.env.DEV && new URLSearchParams(location.search).has('arena');
     this.lastStep = -1;
-    this.nextExtra = PLAY.extraShip;
+    this.nextExtra = (Math.floor(this.score / PLAY.extraShip) + 1) * PLAY.extraShip;
     this.nextDrop = 'patch';
     this.forms = new Map();
     this.formId = 0;
     this.scroll = 0;
-    const song = STAGE_1.song;
+    const song = this.stage.song;
     this.beat = new BeatClock(song.bpm);
+    // Dev (`?boss`): start two bars before the boss arrives.
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('boss')) {
+      this.beat.time = (formBars(song.form) - 2) * 4 * this.beat.spb;
+      this.lastStep = Math.floor(this.beat.time / this.beat.spb) * 4 - 1;
+    }
     this.synth = new Synth(this);
-    this.band = new Band(this.synth, song);
+    this.band = new Band(this.synth, song, this.arena);
     this.sfx = new Sfx(this.synth, this.band, this.beat);
     this.controls = new Controls(this);
     this.terrain = new Terrain();
@@ -158,7 +198,7 @@ export class StageScene extends Phaser.Scene {
     };
     this.gfx = {
       grid: g(DEPTH.grid, true), spectrum: g(DEPTH.spectrum), terrain: g(DEPTH.terrain), edge: g(DEPTH.edge, true),
-      pickups: g(DEPTH.pickups + 1), pshots: g(DEPTH.pshots, true), beams: g(DEPTH.pshots, true), glow: g(DEPTH.craft - 1, true),
+      pickups: g(DEPTH.pickups + 1), pshots: g(DEPTH.pshots, true), beams: g(DEPTH.pshots, true), boss: g(DEPTH.foes + 1), glow: g(DEPTH.craft - 1, true),
       charge: g(DEPTH.craft + 1), eshotGlow: g(DEPTH.eshotGlow, true), eshots: g(DEPTH.eshots),
     };
     this.craftImg = this.add.image(0, 0, 'player').setAngle(PLAYER_ANGLE).setDepth(DEPTH.craft);
@@ -166,35 +206,52 @@ export class StageScene extends Phaser.Scene {
     this.voiceImgs = [0, 1].map(() => this.add.image(0, 0, 'voice').setScale(VOICE.scale).setDepth(DEPTH.craft).setVisible(false));
     touchControls.show(true);
     this.scene.launch('hud');
+    document.addEventListener('visibilitychange', this.onHide);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      document.removeEventListener('visibilitychange', this.onHide);
       this.sfx.chargeStop();
       touchControls.show(false);
       this.scene.stop('hud');
     });
   }
 
-  /** The bar of the song form, which loops until the boss arrives (M4). */
+  /** The bar of the song form (the arena loops it). */
   private formBar(bar: number) {
-    return Math.floor(formStep(STAGE_1.song, bar * 16) / 16);
+    return Math.floor(formStep(this.stage.song, bar * 16, this.arena) / 16);
   }
 
   hud(): HudState {
     const bar = Math.floor(this.beat.time / (this.beat.spb * 4));
-    const sec = sectionAt(STAGE_1.song.form, this.formBar(Math.max(0, bar)));
+    const sec = sectionAt(this.stage.song.form, this.formBar(Math.max(0, bar)));
+    const b = this.boss;
     return {
-      score: this.score, hi: Math.max(this.hi, this.score), ships: this.ships, section: sec.name, sectionBar: sec.i, sectionLen: sec.len,
+      score: this.score, hi: Math.max(this.hi, this.eligible() ? this.score : 0), ships: this.ships,
+      section: sec.name === 'BOSS' ? this.stage.boss : sec.name, sectionBar: sec.i, sectionLen: sec.len,
       beatInBar: ((this.beat.beat % 4) + 4) % 4, over: this.over, wave: this.wave, level: this.level, voices: this.voices, arena: this.arena,
+      paused: this.paused, device: this.device, choice: this.choice, ready: this.over && this.time.now > this.overAt, newHi: this.newHi,
+      eligible: this.eligible(), boss: b && !b.dead ? { name: this.stage.boss, health: Math.max(0, b.hp / BOSS.hp), open: b.open } : undefined,
+      clear: this.clearT >= CLEAR.boom ? { stage: `STAGE ${this.stage.numeral} CLEAR`, lines: this.clearLines } : undefined,
     };
+  }
+
+  /** This run can set the high score (and this isn't the dev arena). */
+  private eligible() {
+    return this.run.eligible && !this.arena;
   }
 
   update(_time: number, deltaMs: number) {
     const dt = Math.min(deltaMs / 1000, 0.05);
     const inp = (this.controlState = this.controls.read());
+    this.device = inp.device;
     if (inp.mute) toggleMute(this);
-    if (this.over) {
-      if (this.time.now > this.overAt && (inp.confirm || inp.back)) this.scene.start('title');
+    if (this.paused) {
+      if (inp.pause || inp.confirm) this.setPaused(false);
+      else if (inp.back) this.leave();
       return;
     }
+    if (this.over) return this.overMenu(inp);
+    if ((inp.pause || inp.back) && this.clearT < 0) return this.setPaused(true);
+    if (this.clearT >= 0 && this.updateClear(dt)) return;
 
     this.beat.update(dt, this.synth.running ? this.synth.now : undefined);
     this.band.update(this.beat);
@@ -209,6 +266,7 @@ export class StageScene extends Phaser.Scene {
     this.updateCharge(inp, dt);
     this.flyEcho(inp, dt);
     this.updateFoes(dt);
+    this.updateBoss(dt);
     this.updatePickups(dt);
     this.updatePlayerShots(dt);
     this.updateBeams(dt);
@@ -225,11 +283,13 @@ export class StageScene extends Phaser.Scene {
   /** Everything timed: spawns, the section, enemy fire and warnings, the Sweepers' lines, and your guns. */
   onStep(step: number) {
     const bar = Math.floor(step / 16), i = step % 16;
-    const fb = this.formBar(bar), sec = sectionAt(STAGE_1.song.form, fb);
+    const fb = this.formBar(bar), sec = sectionAt(this.stage.song.form, fb);
     if (i === 0) {
-      if (this.scripted) for (const sp of (this.arena ? ARENA[fb % ARENA_BARS] : STAGE_1.spawns[fb]) ?? []) this.spawn(sp);
-      this.terrain.target = TERRAIN.amp[sec.name] ?? TERRAIN.amp.VERSE;
+      if (this.scripted) for (const sp of (this.arena ? ARENA[fb % ARENA_BARS] : this.stage.spawns[fb]) ?? []) this.spawn(sp);
+      this.terrain.target = TERRAIN.amp[sec.name] ?? TERRAIN.amp.DROP;
+      if (sec.name === 'BOSS' && this.scripted && !this.boss) this.boss = new Tone(this, (bar - sec.i) * 16, (TOP + HEIGHT) / 2);
     }
+    if (this.boss && !this.boss.dead) this.bossStep(step);
     if (i % 4 === 0 && !REDUCED) for (const f of this.foes) if (f.kind === 'chirp') f.x -= CHIRP.beatHop;
     for (const f of this.foes) {
       const part = PART_OF[f.kind];
@@ -300,6 +360,20 @@ export class StageScene extends Phaser.Scene {
     else if (f.kind === 'stepper') this.sfx.stepper(i - 12);
   }
 
+  /** The boss's sixteenth: its attacks, each with its part's sound, and the chime as its core opens. */
+  private bossStep(step: number) {
+    const { shots, sweep, attacks, opened } = this.boss!.step(step, this.craft);
+    this.eshots.push(...shots);
+    if (sweep) this.sweeps.push(sweep);
+    for (const a of attacks) {
+      if (a === 'rings') this.sfx.thumper();
+      else if (a === 'needles') this.sfx.ticker();
+      else if (a === 'fan') this.sfx.clapper();
+      else if (a === 'throw') this.sfx.stepper((step % 16) - 12);
+    }
+    if (opened) this.sfx.bossOpen();
+  }
+
   // ---- Spawning ----
 
   spawn(sp: Spawn) {
@@ -322,6 +396,8 @@ export class StageScene extends Phaser.Scene {
   /** Dev and tests: an empty field, no script, the charge let go, the Echo on the nose. */
   clearField() {
     for (const f of this.foes) f.img.destroy();
+    this.boss?.img.destroy();
+    this.boss = undefined;
     for (const p of this.pickups) p.img.destroy();
     this.foes = [];
     this.eshots = [];
@@ -342,7 +418,8 @@ export class StageScene extends Phaser.Scene {
   private flyCraft(inp: ControlState, dt: number) {
     const c = this.craft;
     c.invuln = Math.max(0, c.invuln - dt);
-    c.x = clamp(c.x + inp.move.x * PLAY.speed * dt, PLAY.minX, PLAY.maxX);
+    const maxX = this.boss && !this.boss.dead ? Math.min(PLAY.maxX, this.boss.x - BOSS.keepOut) : PLAY.maxX;
+    c.x = clamp(c.x + inp.move.x * PLAY.speed * dt, PLAY.minX, Math.max(PLAY.minX, maxX));
     c.y = clamp(c.y + inp.move.y * PLAY.speed * dt, TOP + 4, HEIGHT - 4);
     // The wake: flying bends the grid behind the craft, against its flight.
     const m = Math.hypot(inp.move.x, inp.move.y);
@@ -381,6 +458,9 @@ export class StageScene extends Phaser.Scene {
     }
     if (e.mode === 'loose') return;
     for (const f of this.foes) if (Math.hypot(f.x - e.x, f.y - e.y) < FOES[f.kind].r + 5) this.damage(f, PLAY.echoDps * dt);
+    // Parked inside the boss's opened inner ring, it hurts the core.
+    const b = this.boss;
+    if (b && b.open && Math.hypot(b.x - e.x, b.y - e.y) < BOSS.rings[0] * BOSS.open) this.damageBoss(PLAY.echoDps * dt);
   }
 
   /** CHARGE held fills a tier per beat; let go, a beam. */
@@ -463,14 +543,114 @@ export class StageScene extends Phaser.Scene {
   private gameOver() {
     this.ships = 0;
     this.over = true;
+    this.choice = 0;
     this.overAt = this.time.now + PLAY.gameOver * 1000;
     this.band.quiet = true;
-    saveHi(this.score);
+    this.newHi = this.eligible() && saveHi(this.score);
+    touchControls.show(false);
     this.craftImg.setVisible(false);
     this.echoImg.setVisible(false);
     for (const v of this.voiceImgs) v.setVisible(false);
     this.gfx.glow.clear();
     this.gfx.charge.clear();
+  }
+
+  /** Pauses or resumes: everything holds, the music too (the band schedules nothing while paused). */
+  setPaused(on: boolean) {
+    if (on === this.paused || (on && (this.over || this.clearT >= 0))) return;
+    this.paused = on;
+    this.sfx.pause(on);
+    // A charge held into the pause is dropped, not released as a surprise beam on resume.
+    this.charge = { t: 0, held: false };
+    this.sfx.chargeStop();
+    touchControls.show(!on);
+  }
+
+  /** Back to the title, keeping the score as the high score if this run may set it. */
+  leave() {
+    if (this.eligible()) saveHi(this.score);
+    this.scene.start('title');
+  }
+
+  /** The game-over panel: left and right pick, confirm chooses, Esc or Back goes to the title. */
+  private overMenu(inp: ControlState) {
+    if (inp.nav) {
+      this.choice = (this.choice + inp.nav + 2) % 2;
+      this.sfx.tick();
+    }
+    if (this.time.now < this.overAt) return;
+    if (inp.back) this.choose(1);
+    else if (inp.confirm) this.choose(this.choice);
+  }
+
+  /** CONTINUE: this stage again, the score at zero, and no high score from here on. TITLE. */
+  choose(i: number) {
+    if (!this.over || this.time.now < this.overAt) return;
+    this.sfx.select();
+    if (i === 0) this.scene.restart({ run: { ...newRun(this.run.stage), eligible: false } });
+    else this.scene.start('title');
+  }
+
+  // ---- The boss and the stage clear ----
+
+  private updateBoss(dt: number) {
+    const b = this.boss;
+    if (!b || b.dead) return;
+    b.move(dt);
+  }
+
+  /** Only the open core takes damage. */
+  damageBoss(d: number, resonant = false) {
+    const b = this.boss;
+    if (!b || b.dead || !b.open) return;
+    b.hp -= d;
+    b.hurt = 0.06;
+    if (b.hp <= 0) this.killBoss(resonant);
+  }
+
+  /** The boss bursts, its shots vanish, the band stops; then the clear panel and its bonuses. */
+  private killBoss(resonant: boolean) {
+    const b = this.boss!, c = this.craft;
+    b.dead = true;
+    b.img.destroy();
+    const pts = BOSS.pts * (resonant ? 2 : 1);
+    this.addScore(pts);
+    this.clearLines = [`${this.stage.boss}  ${pts.toLocaleString('en')}${resonant ? '  RESONANT' : ''}`];
+    if (this.hits.length === 0) {
+      this.addScore(BOSS.noHit);
+      this.clearLines.push(`NO HIT  ${BOSS.noHit.toLocaleString('en')}`);
+    }
+    this.effects.pop(b.x, b.y - 30, resonant ? `RESONANT ${pts}` : String(pts));
+    this.effects.shatter('core', b.x, b.y, { scale: 2 });
+    for (const [r, dr, life] of [[4, 160, 0.8], [10, 240, 1.1], [20, 320, 1.4]]) this.effects.ring(b.x, b.y, r, dr, life);
+    this.grid.impulse(b.x, b.y, 320, 160);
+    this.effects.shake(4, 0.8);
+    for (const s of this.eshots) this.effects.ring(s.x, s.y, 1, 20, 0.3);
+    this.eshots = [];
+    this.band.quiet = true;
+    this.sfx.chargeStop();
+    this.sfx.bossDeath();
+    c.invuln = 1e9;
+    this.clearT = 0;
+  }
+
+  /**
+   * After the boss: the stinger as the clear panel shows, then the next stage with the run carried over, or (after
+   * the last stage there is) the title. True once the scene is leaving.
+   */
+  private updateClear(dt: number) {
+    const was = this.clearT;
+    this.clearT += dt;
+    if (was < CLEAR.boom && this.clearT >= CLEAR.boom) this.sfx.stageClear();
+    if (this.clearT < CLEAR.panel) return false;
+    const next = this.run.stage + 1;
+    if (next < STAGES.length) {
+      this.scene.restart({ run: { ...this.run, stage: next, score: this.score, ships: this.ships } });
+    } else {
+      saveReached(next);
+      this.leave();
+    }
+    return true;
   }
 
   // ---- Enemies and pickups ----
@@ -535,6 +715,7 @@ export class StageScene extends Phaser.Scene {
       this.nextExtra += PLAY.extraShip;
       this.ships++;
       this.effects.pop(this.craft.x, this.craft.y - 12, 'EXTRA SHIP');
+      this.sfx.extraShip();
     }
   }
 
@@ -608,6 +789,17 @@ export class StageScene extends Phaser.Scene {
           break;
         }
       }
+      // The boss: its open core takes the shot; shut, its rings soak it up.
+      const b = this.boss;
+      if (s.dead || !b || b.dead) continue;
+      if (b.onCore(s.x, s.y, 2)) {
+        this.damageBoss(s.dmg);
+        s.dead = true;
+        this.grid.impulse(s.x, s.y, 16, 24);
+      } else if (b.onShield(s.x, s.y, 1)) {
+        s.dead = true;
+        this.effects.ring(s.x, s.y, 0.5, 14, 0.15);
+      }
     }
     this.pshots = this.pshots.filter((s) => !s.dead);
   }
@@ -622,6 +814,11 @@ export class StageScene extends Phaser.Scene {
         if (f.dead || b.hit.has(f) || !inside(f.x, f.y, FOES[f.kind].r)) continue;
         b.hit.add(f);
         this.damage(f, b.dmg, b.resonant);
+      }
+      const boss = this.boss;
+      if (boss && boss.open && !boss.dead && !b.hit.has(boss) && inside(boss.x, boss.y, BOSS.core)) {
+        b.hit.add(boss);
+        this.damageBoss(b.dmg, b.resonant);
       }
       for (const s of this.eshots) {
         if (!s.dead && inside(s.x, s.y, s.r)) {
@@ -683,6 +880,8 @@ export class StageScene extends Phaser.Scene {
     gfx.edge.clear();
     this.terrain.draw(gfx.terrain, gfx.edge);
     for (const f of this.foes) syncFoeImage(f);
+    gfx.boss.clear();
+    if (this.boss && !this.boss.dead) this.boss.draw(gfx.boss, beat.time);
     gfx.pickups.clear();
     for (const p of this.pickups) drawPickup(p, gfx.pickups, this.craft.y);
     drawPlayerShots(this.pshots, gfx.pshots);

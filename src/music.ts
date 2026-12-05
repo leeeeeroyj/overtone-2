@@ -29,8 +29,11 @@ export interface Song {
   play(m: Mixer, step: number, at: number): void;
 }
 
-/** Where sixteenth `step` falls in the song form, which loops until the boss arrives (M4). The stage uses it too. */
-export const formStep = (song: Song, step: number) => step % (formBars(song.form) * 16);
+/**
+ * Where sixteenth `step` falls in the song form. A stage plays the form once and then the boss section for as long
+ * as the boss lives; the dev arena loops the form instead. The stage uses it too, so they agree.
+ */
+export const formStep = (song: Song, step: number, loop = false) => (loop ? step % (formBars(song.form) * 16) : step);
 
 /** The chord tones (root, third, fifth, MIDI) of a song's bar. */
 export function chordTones(song: Song, bar: number) {
@@ -53,7 +56,7 @@ export class Band {
   private current = 0;
   private readonly mixer: Mixer;
 
-  constructor(private readonly synth: Synth, readonly song: Song) {
+  constructor(private readonly synth: Synth, readonly song: Song, private readonly loop = false) {
     const s = synth;
     this.mixer = {
       step: 60 / song.bpm / 4,
@@ -70,7 +73,7 @@ export class Band {
 
   private play(step: number, at: number) {
     this.current = step;
-    this.song.play(this.mixer, formStep(this.song, step), at);
+    this.song.play(this.mixer, formStep(this.song, step, this.loop), at);
   }
 
   /** Call every frame after the beat clock has advanced. */

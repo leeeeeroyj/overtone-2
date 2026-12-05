@@ -1,6 +1,5 @@
 import type Phaser from 'phaser';
 import { SWEEP } from '../config';
-import type { Foe } from './foes';
 
 /** An enemy shot. Each part has its own shape: ring (kick), needle (hat), square (snare), triangle (arpeggio). */
 export interface EShot {
@@ -20,7 +19,8 @@ export interface EShot {
  * sixteenths, then solid, turning from `a0` to `a1`.
  */
 export interface Sweep {
-  foe: Foe;
+  /** What fires it: a Sweeper or a boss. The line ends if it dies. */
+  foe: { x: number; y: number; dead?: boolean };
   start: number;
   a0: number;
   a1: number;
@@ -57,7 +57,8 @@ export interface Beam {
   dmg: number;
   tier: number;
   resonant: boolean;
-  hit: Set<Foe>;
+  /** What it has already hit (each enemy or boss once). */
+  hit: Set<object>;
 }
 
 const GLOW = 0xff466e;

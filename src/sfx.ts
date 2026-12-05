@@ -168,6 +168,58 @@ export class Sfx {
     for (const m of this.chord()) for (const o of [24, 36]) this.tone('triangle', mf(m + o), mf(m + o), 0.6, 0.06, t);
   }
 
+  /** The boss's rest bar: its core opens, a hollow fifth rising. */
+  bossOpen() {
+    this.count('bossOpen');
+    const [r, , fifth] = this.chord();
+    this.tone('triangle', mf(r + 24), mf(r + 36), 0.4, 0.07);
+    this.tone('triangle', mf(fifth + 24), mf(fifth + 36), 0.4, 0.05);
+  }
+
+  /** The boss destroyed: a long fall and the chord stabbed low. */
+  bossDeath() {
+    this.count('bossDeath');
+    this.tone('sawtooth', 400, 30, 1.6, 0.14, undefined, [3000, 100]);
+    this.hiss(0.18, 1.4, 'lowpass', 1200);
+    for (const m of this.chord()) this.tone('sawtooth', mf(m + 12), mf(m + 12), 1.2, 0.06, undefined, [2500, 300]);
+  }
+
+  /** Stage clear: a riser into the chord, held. */
+  stageClear() {
+    this.count('stageClear');
+    const t = this.synth.now;
+    this.synth.noise(0.06 * FX_GAIN, 0.9, 'bandpass', 600, t, 2, 6000);
+    for (const m of this.chord()) for (const o of [24, 36]) this.tone('triangle', mf(m + o), mf(m + o), 1.6, 0.05, t + 0.9);
+  }
+
+  /** Pausing (two notes falling) or resuming (rising). */
+  pause(on: boolean) {
+    this.count('pause');
+    const [r, , fifth] = this.chord(), t = this.synth.now;
+    const [a, b] = on ? [fifth, r] : [r, fifth];
+    this.tone('triangle', mf(a + 36), mf(a + 36), 0.1, 0.07, t);
+    this.tone('triangle', mf(b + 36), mf(b + 36), 0.14, 0.07, t + 0.07);
+  }
+
+  /** Moving between a panel's buttons. */
+  tick() {
+    this.count('tick');
+    this.tone('square', 1200, 1200, 0.03, 0.03, undefined, [3000, 1500]);
+  }
+
+  /** A button chosen. */
+  select() {
+    this.count('select');
+    this.tone('square', 660, 1320, 0.08, 0.05, undefined, [4000, 2000]);
+  }
+
+  /** An extra ship: the root climbing two octaves. */
+  extraShip() {
+    this.count('extraShip');
+    const r = this.chord()[0], t = this.next16(), step = this.beat.spb / 8;
+    [24, 31, 36, 43, 48].forEach((o, k) => this.tone('square', mf(r + o), mf(r + o), 0.1, 0.05, t + k * step, [5000, 3000]));
+  }
+
   /** Something taken (the Echo back, a pickup): the chord rising. */
   pickup() {
     this.count('pickup');

@@ -130,6 +130,18 @@ export const WAVES = {
  */
 export const ECHO = { offset: 11, launch: 260, hoverX: WIDTH - 130, follow: 40, recall: 230, catch: 11 };
 
+/**
+ * The Tone, Stage I's boss: a core in four turning oscillator rings. It glides in over the boss section's first bar
+ * to `x` (just past where a sent-out Echo hovers, so you can park the Echo in it) and bobs `bob` px. The rings
+ * (radii `rings`) shield the core except in the rest bar, when they open out `open`x and the core (radius `core`)
+ * takes damage; an Echo inside the opened inner ring hurts it too. `hp`; the phrase changes at half. The craft keeps
+ * `keepOut` px to its left. `pts` for the kill, x2 if resonant; `noHit` for a stage without a hit.
+ */
+export const BOSS = { x: WIDTH - 116, bob: 18, hp: 100, pts: 5000, core: 10, rings: [12, 18, 24, 30], open: 1.4, keepOut: 46, noHit: 10000 };
+
+/** Seconds from the boss's last breath to the next stage (or the title). */
+export const CLEAR = { boom: 1.6, panel: 5 };
+
 /** Voices: up to `max`, `offset` px above and below the craft; they block shots within `r` px. */
 export const VOICE = { max: 2, offset: 11, r: 4, scale: 0.75, fullBonus: 500 };
 

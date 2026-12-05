@@ -6,43 +6,75 @@ This file is the resume point. Read **Status** first.
 
 ## Status
 
-**2026-12-04: M3 (full roster) committed after the user played the arena ("looking good").**
+**2026-12-04: M4 (structure and Stage I) committed after the user played it ("the boss fight was fun").**
 
-- **Round 3 (user, after M2):**
-  - **No beat pulse on the map:** the floor and ceiling no longer swell on the kick, the edge, its glow and dots and the grid no longer brighten with it, and the drop's random beat pushes on the grid are gone. Explosions, hits and kills still push the grid.
-  - **The craft's wake:** flying bends the grid behind the craft, against its flight (`WAKE`: a push 10 px back, 24 px across), about 2 px at most, and it settles when you stop. Off under reduced motion.
-  - **Map colours** (`MAP`): a violet grid, a deep indigo fill, the spectrum from violet (bass) through blue to teal (treble), and gold edges. They step from dark to bright, so the layers part by lightness too, and they stay off both shot colours (enemy pink-red, player pale cyan).
 - **Done:**
-  - **3.1** The rest of the band. Moving and firing per kind are in `entities/foes.ts` (`moveFoe`, `fireFoe`). Each kind has its own shot and sound:
-    - **Ticker** (hat, steps 2 and 10): three pointed needles in a line, three ticks.
-    - **Clapper** (snare, steps 4 and 12): a fan of four filled squares, a clap.
-    - **Stepper** (arpeggio, steps 12, 13 and 14, floor or ceiling): a triangle thrown in an arc to land where the craft was, with rising plucks.
-    - **Sweeper** (bass, every other bar): a line dotted for a beat (with its arc marked), then solid for two beats as it turns across where the craft was, with a filtered saw bass.
-    - **Carrier:** drops a Patch, then a Voice, in turn.
-  - **3.2** The Patch: three facet boxes (SAW, SQUARE, SINE glyphs); the one level with the craft is outlined solid, the others dotted. Taking your own waveform levels it up (to 3); another switches to it at your level. SQUARE pulses bounce off the floor and ceiling; SINE strands pass through terrain. Voices (up to 2, then +500) fly above and below the craft, fire notes on the eighths and block shots. The HUD shows the waveform's glyph and level pips.
-  - **3.3** Charge (tiers on the beats held, the arc ring, a solid white ring when a release would resonate), the beam (piercing, wiping enemy shots in its path, ×1.5 and kills ×2 when resonant), and the Echo out (flies ahead, hovers, drifts to your height, fires every quarter) and back (joins the end it touches). A hit while the Echo is out costs a ship.
-  - **Arena** (dev only, `?arena`): the whole roster on a 16-bar loop, with a Carrier every eight bars.
+  - **4.1 Stage I.**
+    - `stages/stage.ts` defines the stage format: numeral, name, song, spawns by bar, and boss name. `STAGES` lists the stages in play order.
+    - The form no longer loops: a stage plays its 72 bars (2:15 at 128 BPM), then the BOSS section for as long as the boss lives. The dev arena still loops, through the same `formStep`.
+    - The script brings the band in one part at a time: kick at bar 4, hats at 10, snare at 20, arpeggio at 24, bass on the drop at 28. Carriers come at 14, 32, 40, 46 and 60. Sweepers are 12+ bars apart, and bars 69–71 are clear.
+    - The song plays the drop under the boss, stripped to the kick in each rest bar.
+  - **4.2 The Tone** (`entities/boss.ts`): a core in four turning oscillator rings, each a different waveform (sine, square, saw, triangle) wrapped round it. It glides in on the BOSS section's entrance bar, then plays a four-bar phrase: three bars of call, each using a part's shot and sound, then the rest bar.
+    - **Phrase 1:** five rings on the kicks; needles on the hats, one side at a time; a sweep on the bass.
+    - **Phrase 2** (at half health, from the next phrase's start): each bar adds a part. Seven rings with a fan of squares on the snares; needles from both sides with three arpeggio throws; the sweep, then rings.
+    - **Warnings:** the whole boss goes white (rings thicker) for the half-beat before every attack.
+    - **The rest bar:** the rings open out and turn dotted, the shutters part, a chime plays, and only the core takes damage. Shut rings soak up shots.
+    - An Echo parked inside the opened inner ring hurts the core. It's placed so a sent-out Echo hovers there, which makes "the Echo parked inside a boss" from the expert's path real.
+    - HUD: a boss bar with the core's health and OPEN or SHUT. Kill: 5,000 (×2 resonant), plus 10,000 for a stage without a hit. The stinger and the clear panel follow. The run carries into the next stage; for now (Stage I being the only one) it ends at the title with HI saved.
+  - **4.3 Run structure** (`run.ts`): a run carries stage, score, ships, and whether it may set the high score.
+    - **Pause:** P, Esc, Start, the II icon, or the page going to the background. P, Enter or RESUME resumes; Esc or TITLE goes to the title (keeping a better score as HI). Paused, the band schedules nothing.
+    - **Game over:** CONTINUE (this stage, score at zero, no high score from then on) or TITLE, by keys, pad or mouse.
+    - **Title:** HI, and a stage select row (I–V). Stages reached are kept under `overtone-2-reached`; only built stages can be picked, and a run started past Stage I can't set the high score.
+    - **New sounds:** extra ship, pause and resume, menu tick and select, boss open, boss death, stage clear.
+  - **Dev:** `?boss` starts two bars before the boss.
 - **Verified:**
   - `npm run build` is clean.
-  - The m1 test passes 9/9 and the m2 test 35/35.
-  - `node tools/m3-test.mjs . <out>` passes 43/43. It checks: the map still through two bars of the drop; the wake behind the craft, slight, settling. Each part on its steps with its shape and sound, on a hand-driven clock (needles collinear, the fan symmetric about the aim, the triangle landing on the craft, the sweep dotted then solid then gone, crossing the aim, hitting). Carrier drops, facets by height, level and switch, Voices (cap, bonus, fire, block). Each waveform's count, SQUARE's bounce, SINE through terrain. Charging silences the gun; resonance at 0.02 and 0.08 s but not 0.10 s, tier 1 never; resonant kills ×2; the beam wipes only shots in its path; Echo cadence attached and out; the end it joins; the ladder with the Echo out. ECHO and CHARGE by key in real time; every Sfx sound played.
-  - **Mutations:** a 30% wider resonance window, reversed facets, an Echo that's out firing on the eighths, a forward wake and the old ladder failed six checks between them.
-  - Screenshots looked at, at 1× and in grayscale (readability list in Decisions).
+  - **m1, m2 and m3:** 9/9, 35/35 and 43/43.
+  - **`node tools/m4-test.mjs . <out>` passes 27/27.** It checks:
+    - the form's timing, the arrival order, the Sweepers' spacing and the clear run-in;
+    - the drop's passage (156 px tall; it moves at most about 28 px/s, against the craft's 115);
+    - the rest-bar music;
+    - a whole unpiloted Stage I run at frame time: the boss at 135.0 s; at most 10 enemies and 24 enemy shots on screen;
+    - on a hand-driven clock, the Tone's phrase 1 and 2, bar by bar;
+    - warnings two sixteenths before every attack and never without one;
+    - the phrase holding until the next phrase after half health;
+    - no damage when shut, with shots soaked up;
+    - a shot, and a parked Echo, hurting the open core;
+    - the craft's keep-out;
+    - a resonant kill paying ×2 plus the no-hit bonus;
+    - the band stopping, the clear panel and stinger, then the title with HI and the reached stage saved;
+    - M4's sounds.
+  - **`node tools/pause-hi-test.mjs . <out>` passes 30/30** (ported from v1). It checks:
+    - each way to pause, and resume;
+    - the music holding, then carrying on;
+    - Esc to the title;
+    - HI saved and shown;
+    - no pause at game over, even when the page goes to the background;
+    - CONTINUE resetting the score and barring HI, even for 99,999;
+    - TITLE by mouse;
+    - a lower score leaving HI alone;
+    - leaving from pause keeping a better score.
+  - **Mutations:** six were each caught: damage while shut, the phrase changing mid-phrase, a one-sixteenth warning, the rest bar playing the full band, CONTINUE keeping HI eligibility, and pause allowed at game over. The last was caught only after adding the page-hidden case: P never reaches the guard at game over, so the first version of the check passed for another reason.
+  - Screenshots looked at: the boss shut and open at 1×, the clear, pause and game-over panels, the title select.
 - **Bugs found and fixed:**
-  - The Ticker's needles had round glows, so three read as a chain of beads. They now have streak glows.
-  - In grayscale, the needles and your notes were both short dashes. Needles are now pointed slivers.
-  - SINE strands drew as brackets; their tail is now 14 px.
-- **Test fixes, made openly:**
-  - The m2 check "every sound is played" enumerated every Sfx method, so it failed once M3 added sounds the m2 test can't play. It now names M2's seven sounds, and m3-test carries the full every-method check.
-  - The m3 fan check compared raw `atan2` angles, which wrap near ±π for a shot fired left. It now wraps each difference.
-  - The m2 shatter calls moved to `shatter`'s new options form.
+  - **Test fault:** on a hand-driven clock, frames never ran, so the boss never glided in from x 456. The "shut core soaks up shots" check passed only because the shot was culled off screen. The test now glides it in and asserts its x.
+  - The stage select's boxes had no numerals.
+  - At 1× the rings blurred into one tangle, close to the grid's violet. They're now spaced 6 px apart, with a lower wave height and a lighter colour.
+  - P during the stage clear skipped a frame.
+- **Test changes, made openly:**
+  - The m2 check "bar 72 is bar 0 again" is now "one form for both": bar 72 is the boss in a stage, bar 0 in the arena.
+  - The m2 game-over check uses Esc, since Enter now chooses CONTINUE (the plan's panel).
+  - The m3 every-sound check is scoped to M2's and M3's sixteen sounds. Each milestone checks its own; M6 checks them all.
 - **Code review (five axes):**
-  - **Correctness:** walked through the ladder, the Echo modes, charge reset on a lost ship, and pickups at game over.
-  - **Readability:** enemy behaviour moved out of the scene into `foes.ts`; `echo.ts`, `pickups.ts` and `glyphs.ts` are new. An unused `GROUNDED` export was removed.
-  - **Architecture:** `StageScene` is 726 lines. M4's structure and boss should go in their own modules, not the scene.
-  - **Security:** the arena is behind `import.meta.env.DEV` and only reads `location.search`.
-  - **Performance:** a steady 60 fps headless in the busy arena (ledger).
-- **Next:** M4 (structure and Stage I).
+  - **Correctness:** walked through pause during the clear and at game over, CONTINUE, the carried score and the extra-ship threshold, `?boss`, and the HUD's HI for a continued run.
+  - **Readability:** removed an unused export and fixed a stale doc comment.
+  - **Architecture:** `StageScene` is 925 lines. Before M5's four bosses, give `Tone` a shared boss interface (`step`, `move`, `draw`, `onCore`, `onShield`) so the scene doesn't grow per boss, and consider moving the pause, menu and clear flow into its own module.
+  - **Security:** stored values are parsed and range-checked; dev hooks sit behind `import.meta.env.DEV`.
+  - **Performance:** 16.7 ms frames in the boss fight (ledger).
+- **User's answers:** CONTINUE stays as planned (the whole stage again). The user asked to build through the last milestone, committing at the end of each without waiting to play (this replaces the per-milestone and per-stage play checkpoints for M5 onwards).
+- **Next:** M5, Stages II–V.
+
+**M3 (2026-12-04):** committed as `e9660ec` after the user played the arena: the full band, the Patch, waveforms, Voices, charge and resonance, the Echo out and back, the map's new colours and wake. m3-test, 43 checks.
 
 **M2 (2026-12-04):** committed as `a66a363` after two rounds of the user's play: facing sprites, the spectrum inside a pixel-edged floor and ceiling, a smaller grid. m2-test, 35 checks.
 
@@ -76,7 +108,7 @@ Next: on the user's go-ahead, milestone 1.
 2. `git status` and `git config user.email` (must be the leeeeeroyj noreply address); `ls .git/hooks/pre-commit .git/hooks/pre-push`.
 3. Load only what the current milestone needs: its section below, the files it names, and the copy-map rows it uses.
 4. The concept sheet's script is the reference for the pilot, the fire table, the spring grid and pixel shatter. Read it instead of re-deriving them.
-5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1, 2, 3 (each starts its own dev server on its own port, beside any running one). The dev arena is `http://localhost:5173/?arena`.
+5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1–4 and `node tools/pause-hi-test.mjs . <out>` (each starts its own dev server on its own port, beside any running one). Dev hooks: `?arena` (the roster on a loop), `?boss` (two bars before the boss).
 
 ---
 
@@ -676,6 +708,12 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
   - Web Audio scheduling on the context clock: https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/currentTime
   - Oscillator detune for the pad: https://developer.mozilla.org/en-US/docs/Web/API/OscillatorNode/detune
 - **2026-12-04: The spectrum reads a real `AnalyserNode`,** not v1's sine-driven bars. Its output is left unconnected, which MDN says works ("The node works even if the output is not connected"): https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode . `getByteFrequencyData` maps `minDecibels`–`maxDecibels` to 0–255: https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode/getByteFrequencyData . `fftSize` 8192 gives about 6 Hz bins, so the log-spaced low bars don't share bins.
+- **2026-12-04: M4 rules where the concept was silent:**
+  - **Form and drop:** the form plays once, then the boss section; only the dev arena loops it. Stage I's drop set piece is now its taller, steady wave (round 3 removed the swing), so the acceptance "the swing is reachable" became "the drop's passage can be flown", checked by m4-test.
+  - **The Tone's design:** the phrase changes at the start of the phrase after half health, not mid-phrase. Its attacks reuse the band's shots and sounds, so nothing new must be learned. Rings soak up shots when shut. The entrance bar is quiet. hp 100, about five phrases at Level 1.
+  - **Controls:** Esc pauses in play rather than quitting.
+  - **Pause and the music:** pause holds the music by scheduling nothing. On resume, the beat clock re-anchors to the audio clock, which it already does for any jump over half a beat. The AudioContext isn't suspended, so nothing new depends on `suspend()`/`resume()` timing.
+  - **The stage clear:** for now it ends the run at the title (M5 chains Stage II). The game-over and new-high-score stingers wait for M6 (6.2 lists them).
 - **2026-12-04: The map doesn't pulse with the beat** (user, round 3). This replaces Stage I's drop idea "the waveform swings hard with the kick": the drop's wave is taller, but steady. The craft's wake in the grid is new.
 - **2026-12-04: M3 rules where the concept was silent:**
   - The Echo always flies ahead when sent out, from either end. While out, it keeps firing while you charge, because it isn't your gun.
@@ -728,6 +766,7 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
 | 2026-12-04 | M2, with the spectrum | the same | 16.6 ms | 16.8 ms | the same |
 | 2026-12-04 | M2, spectrum in the terrain, pixel edges | the same | 16.7 ms | 16.8 ms | the same |
 | 2026-12-04 | M3 | the arena, every part, fire held, 2 Voices, 360 frames | 16.6 ms | 16.7 ms | headless Chrome, SwiftShader (m3-test) |
+| 2026-12-04 | M4 | the Tone's fight (`?boss`), fire held, 360 frames | 16.7 ms | 16.8 ms | headless Chrome, SwiftShader |
 
 ## Open questions
 
@@ -762,3 +801,10 @@ None open. The review questions were answered on 2026-12-04 (Decisions).
   - **code-review-and-quality:** the grayscale review at 1× found the needle and note clash, which no test would have caught. The diff review found a dead export.
   - **debugging-and-error-recovery:** two red checks were test faults (a check scoped to the wrong milestone, an angle that wrapped), and both were fixed openly without loosening them. The Vite lock failure in round 1 was traced to the player's own dev server.
   - **context-engineering:** this Status entry; M2's was condensed to its commit.
+- **M4 (2026-12-04):**
+  - **incremental-implementation:** slices in the plan's order (form and script, then the boss, then run structure), each typechecked before the next. A scratch boss run after 4.2 confirmed the phrase and the rest bar before any test was written.
+  - **test-driven-development:** the hand-driven clock again carried the boss checks. Mutations, not red-first tests, showed they bite, and found one check passing for the wrong reason (pause at game over).
+  - **debugging-and-error-recovery:** the boss checks went red because the hand-driven clock never glided the boss in. That was traced to the test, not the code, and the check now asserts the boss's position.
+  - **code-review-and-quality:** the 1× screenshot review found the tangled rings and the select row without numerals. The diff review found a dead export, a stale comment and the clear-frame skip, and flagged `StageScene`'s size before M5.
+  - **source-driven-development:** added nothing. M4 used no new Phaser or Web Audio API beyond calls already checked (`Graphics.slice` is in the installed types).
+  - **context-engineering:** this Status entry; M3's was condensed to its commit.

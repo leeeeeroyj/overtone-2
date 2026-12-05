@@ -295,9 +295,10 @@ await shot('4-arena');
 
 // Losing the last ship plays the death sound; then every sound has been heard.
 await run(`s.ships = 0; s.voices = 0; s.level = 1; s.echo.mode = 'loose'; s.craft.invuln = 0; s.hit();`);
+// M2's and M3's sounds (M4 checks its own; M6 checks every sound in sfx.ts).
+const M3_SOUNDS = ['note', 'kill', 'hit', 'death', 'thumper', 'ticker', 'clapper', 'sweeper', 'stepper', 'chargeTo', 'beam', 'echoOut', 'echoBack', 'echoLoose', 'chordBonus', 'pickup'];
 const sounds = await run(`
-  const helpers = ['constructor', 'count', 'chord', 'next16', 'tone', 'hiss', 'bell', 'chargeStop'];
-  const names = Object.getOwnPropertyNames(Object.getPrototypeOf(s.sfx)).filter((n) => !helpers.includes(n));
-  return { names, missing: names.filter((n) => !s.sfx.played.get(n)) };`);
-check(`every sound is played (${sounds.names.length}: ${sounds.names.join(', ')})`, sounds.names.length >= 16 && sounds.missing.length === 0, sounds.missing.join(', '));
+  const names = ${JSON.stringify(M3_SOUNDS)};
+  return { missing: names.filter((n) => typeof s.sfx[n] !== 'function' || !s.sfx.played.get(n)) };`);
+check(`every M2 and M3 sound is played (${M3_SOUNDS.length})`, sounds.missing.length === 0, sounds.missing.join(', '));
 done();

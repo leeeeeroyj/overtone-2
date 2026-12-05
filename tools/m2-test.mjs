@@ -72,12 +72,15 @@ check('parts.ts: the kick fires on steps 0 and 8 only', JSON.stringify(table.fir
 check('  is white on 6-7 and 14-15', JSON.stringify(table.warns) === '[6,7,14,15,22,23,30,31]', JSON.stringify(table.warns));
 check('  and the bass fires every other bar', JSON.stringify(table.bass) === '[0,2]', JSON.stringify(table.bass));
 
-// Until the boss arrives (M4), the stage and its music loop the same form together.
+// The stage and its music read the form through one function. Since M4 a stage plays it once into the boss
+// section; the dev arena still loops it.
 const loop = await evaluate(`(async () => {
   const m = await import('/src/music.ts'), { SONG_1 } = await import('/src/songs/1.ts');
-  return typeof m.formStep === 'function' ? [0, 72 * 16, 72 * 16 + 5, 143 * 16].map((k) => m.formStep(SONG_1, k)) : 'no formStep';
+  const ks = [0, 72 * 16, 72 * 16 + 5, 143 * 16];
+  return typeof m.formStep === 'function' ? { stage: ks.map((k) => m.formStep(SONG_1, k)), arena: ks.map((k) => m.formStep(SONG_1, k, true)) } : 'no formStep';
 })()`);
-check('the song form loops: bar 72 is bar 0 again, for the stage and its music', JSON.stringify(loop) === '[0,0,5,1136]', JSON.stringify(loop));
+check('one form for the stage and its music: bar 72 is the boss in a stage, bar 0 again in the arena',
+  JSON.stringify(loop) === '{"stage":[0,1152,1157,2288],"arena":[0,0,5,1136]}', JSON.stringify(loop));
 
 // The clock driven by hand: the stage paused, its sixteenths called one at a time.
 await evaluate(`__overtone2.scene.pause('stage')`);
@@ -206,12 +209,12 @@ check('  inside the floor and the ceiling only, both of them', inside.n > 20 && 
 const pixels = await run(`const t = s.terrain; return [true, false].every((top) => t.rows(top).every((y, x) => Number.isInteger(y) && Math.abs(y - (top ? t.ceilY(x + 0.5) : t.floorY(x + 0.5))) <= 0.5));`);
 check('the terrain\'s edge is drawn in whole pixels, on the line the craft collides with', pixels);
 
-// ---- Game over returns to the title. ----
+// ---- Game over returns to the title (since M4 its panel offers CONTINUE first, so Esc takes the TITLE path). ----
 await run(`s.ships = 0; s.echo.mode = 'loose'; s.level = 1; s.voices = 0; s.craft.invuln = 0; s.hit();`);
 check('losing the last ship ends the game', await run(`return s.over && s.band.quiet;`));
 await shot('4-game-over');
 await sleep(1400);
-await tap('Enter');
+await tap('Escape');
 await until(() => evaluate(`__overtone2.scene.isActive('title')`), 5000);
-check('ENTER at game over returns to the title', true);
+check('ESC at game over returns to the title', true);
 done();

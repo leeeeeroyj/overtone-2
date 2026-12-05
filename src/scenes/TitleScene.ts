@@ -1,8 +1,14 @@
 import Phaser from 'phaser';
 import { BPM, COLORS, FACING, PLAYER_ANGLE, RENDER_SCALE, SPRITES, TEXT, WIDTH } from '../config';
 import { Controls } from '../controls';
+import { loadHi } from '../hi';
+import { loadReached, newRun } from '../run';
+import { STAGES } from '../stages/1';
 import { label } from '../text';
 import { fitCamera } from '../view';
+
+/** Every stage's numeral, for the select row (stages not built yet show but can't be picked). */
+const NUMERALS = ['I', 'II', 'III', 'IV', 'V'];
 
 /** The band, in the order the title lines them up. */
 const LINEUP = ['chirp', 'ticker', 'thumper', 'clapper', 'sweeper', 'stepper', 'carrier', 'core'] as const;
@@ -13,6 +19,12 @@ export class TitleScene extends Phaser.Scene {
   private time0 = 0;
   private controls!: Controls;
   private prompt!: Phaser.GameObjects.Text;
+  private select!: Phaser.GameObjects.Graphics;
+  private stageName!: Phaser.GameObjects.Text;
+  private numerals!: Phaser.GameObjects.Text[];
+  /** The stage to start, and the furthest that can be picked (reached and built). */
+  private pick = 0;
+  private open = 0;
 
   constructor() {
     super('title');
@@ -41,24 +53,52 @@ export class TitleScene extends Phaser.Scene {
 
     this.add.graphics().lineStyle(0.5, COLORS.dim, 0.5).lineBetween(cx - 150, 150, cx + 150, 150);
     this.band = LINEUP.map((key, i) =>
-      this.add.image(cx + (i - (LINEUP.length - 1) / 2) * 34, 176, key).setAngle(FACING[key]?.angle ?? 0).setFlipY(!!FACING[key]?.flipY),
+      this.add.image(cx + (i - (LINEUP.length - 1) / 2) * 34, 166, key).setAngle(FACING[key]?.angle ?? 0).setFlipY(!!FACING[key]?.flipY),
     );
-    this.prompt = label(this, cx, 204, '', 8, TEXT.ink, { align: 'center' });
+    this.prompt = label(this, cx, 210, '', 8, TEXT.ink, { align: 'center' });
+    const hi = loadHi();
+    if (hi > 0) label(this, WIDTH - 10, 8, `HI ${hi.toLocaleString('en')}`, 7, TEXT.dim, { align: 'right' });
+    // The stage select: every stage reached can be started again (only a run from Stage I sets the high score).
+    this.open = Math.min(loadReached(), STAGES.length - 1);
+    this.pick = 0;
+    this.select = this.add.graphics();
+    this.numerals = NUMERALS.map((n, k) => label(this, cx + (k - 2) * 18, 181.5, n, 6, TEXT.ink, { align: 'center' }));
+    this.stageName = label(this, cx, 194, '', 6, TEXT.dim, { align: 'center' });
     this.controls = new Controls(this);
-    this.input.once('pointerdown', (p: Phaser.Input.Pointer) => p.wasTouch && this.scene.start('stage'));
+    this.input.once('pointerdown', (p: Phaser.Input.Pointer) => p.wasTouch && this.start());
+  }
+
+  private start() {
+    this.scene.start('stage', { run: newRun(this.pick) });
+  }
+
+  /** The numerals in boxes: the picked one filled, others that can be picked outlined, the rest dotted. */
+  private drawSelect() {
+    const g = this.select.clear(), cx = WIDTH / 2;
+    NUMERALS.forEach((_, k) => {
+      const x = cx + (k - 2) * 18 - 7, y = 181, w = 14, h = 9;
+      if (k === this.pick) g.fillStyle(COLORS.ink, 1).fillRect(x, y, w, h);
+      else if (k <= this.open) g.lineStyle(0.6, COLORS.ink, 1).strokeRect(x, y, w, h);
+      else for (let d = 0; d < w; d += 2) g.fillStyle(COLORS.dim, 0.6).fillRect(x + d, y, 0.6, 0.6).fillRect(x + d, y + h, 0.6, 0.6);
+      this.numerals[k].setColor(k === this.pick ? '#07040f' : k <= this.open ? TEXT.ink : TEXT.dim).setAlpha(k <= this.open ? 1 : 0.5);
+    });
+    const s = STAGES[this.pick];
+    this.stageName.setText(`STAGE ${s.numeral}  ${s.name}${this.pick > 0 ? '  ·  NO HIGH SCORE' : ''}`);
   }
 
   update(time: number) {
     const inp = this.controls.read();
     const verb = inp.device === 'touch' ? 'TAP' : inp.device === 'pad' ? 'PRESS A' : 'PRESS ENTER';
     this.prompt.setText(`${verb} TO START`);
+    if (inp.nav) this.pick = Phaser.Math.Clamp(this.pick + inp.nav, 0, this.open);
+    this.drawSelect();
     if (inp.confirm || inp.fire) {
-      this.scene.start('stage');
+      this.start();
       return;
     }
     // Everything bobs on Stage I's beat: the craft weaves, the band hops on alternate beats.
     const beats = ((time - this.time0) / 1000) * (BPM / 60);
     this.craft.setY(116 + 3 * Math.sin((beats * Math.PI) / 2));
-    this.band.forEach((img, i) => img.setY(176 - 2 * Math.max(0, Math.sin((beats + (i % 2)) * Math.PI))));
+    this.band.forEach((img, i) => img.setY(166 - 2 * Math.max(0, Math.sin((beats + (i % 2)) * Math.PI))));
   }
 }
