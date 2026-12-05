@@ -19,6 +19,8 @@ import { firesAt, warnsAt } from '../parts';
 import { Sfx } from '../sfx';
 import { bakeSprites } from '../sprites';
 import { newRun, saveReached, type Run } from '../run';
+import { DEMO, DEMO_SECS } from '../attract';
+import { demoFor, Pilot } from '../pilot';
 import { STAGES } from '../stages';
 import { ARENA, ARENA_BARS } from '../stages/arena';
 import { formBars, sectionAt, type Section } from '../stages/form';
@@ -74,7 +76,13 @@ export class StageScene extends Phaser.Scene {
   synth!: Synth;
   band!: Band;
   sfx!: Sfx;
-  controls!: Controls;
+  /** A player's controls, or in attract mode the pilot. */
+  controls!: Pick<Controls, 'read'>;
+  /** The demo's seed, in attract mode, and how long (wall clock) it has shown. */
+  private attract: number | undefined;
+  private demoTime = 0;
+  /** Demos started since the page loaded (the attract test counts them). */
+  static demos = 0;
   terrain!: Terrain;
   grid!: SpringGrid;
   spectrum!: Spectrum;
@@ -133,6 +141,8 @@ export class StageScene extends Phaser.Scene {
   private controlState: ControlState | undefined;
   private device: Device = 'kbm';
   private scroll!: number;
+  /** In attract mode, fading out to the next demo. */
+  private leaving!: boolean;
   private craftImg!: Phaser.GameObjects.Image;
   private echoImg!: Phaser.GameObjects.Image;
   private voiceImgs!: Phaser.GameObjects.Image[];
@@ -149,9 +159,14 @@ export class StageScene extends Phaser.Scene {
     super('stage');
   }
 
-  /** `run`: the stage to play and what carries into it (a new run from Stage I if left out). */
-  create(data: { run?: Run } = {}) {
-    this.run = data.run ?? newRun();
+  /**
+   * `run`: the stage to play and what carries into it (a new run from Stage I if left out). `attract`: a demo's
+   * seed, which picks the stage, weapon and starting bar, and hands the controls to the pilot.
+   */
+  create(data: { run?: Run; attract?: number } = {}) {
+    this.attract = data.attract;
+    const demo = this.attract !== undefined ? demoFor(this.attract) : undefined;
+    this.run = data.run ?? demo?.run ?? newRun();
     this.stage = STAGES[this.run.stage];
     saveReached(this.run.stage);
     fitCamera(this, RENDER_SCALE);
@@ -195,6 +210,7 @@ export class StageScene extends Phaser.Scene {
     this.forms = new Map();
     this.formId = 0;
     this.scroll = 0;
+    this.leaving = false;
     const song = this.stage.song;
     this.beat = new BeatClock(song.bpm);
     // Dev (`?boss`): start two bars before the boss arrives.
@@ -202,10 +218,14 @@ export class StageScene extends Phaser.Scene {
       this.beat.time = (formBars(song.form) - 2) * 4 * this.beat.spb;
       this.lastStep = Math.floor(this.beat.time / this.beat.spb) * 4 - 1;
     }
+    if (demo) {
+      this.beat.time = demo.bar * 4 * this.beat.spb;
+      this.lastStep = Math.floor(this.beat.time / this.beat.spb) * 4 - 1;
+    }
     this.synth = new Synth(this);
     this.band = new Band(this.synth, song, this.arena);
     this.sfx = new Sfx(this.synth, this.band, this.beat);
-    this.controls = new Controls(this);
+    this.controls = this.attract === undefined ? new Controls(this) : new Pilot(this);
     this.terrain = new Terrain();
     this.grid = new SpringGrid();
     this.spectrum = new Spectrum(this.synth.analyser);
@@ -222,8 +242,14 @@ export class StageScene extends Phaser.Scene {
     this.craftImg = this.add.image(0, 0, 'player').setAngle(PLAYER_ANGLE).setDepth(DEPTH.craft);
     this.echoImg = this.add.image(0, 0, 'echo').setScale(0.625).setDepth(DEPTH.craft);
     this.voiceImgs = [0, 1].map(() => this.add.image(0, 0, 'voice').setScale(VOICE.scale).setDepth(DEPTH.craft).setVisible(false));
-    touchControls.show(true);
+    touchControls.show(this.attract === undefined);
     this.scene.launch('hud');
+    if (demo) {
+      // Play the first moments unseen (behind the fade-in), so it opens mid-action.
+      StageScene.demos++;
+      for (let t = 0; t < DEMO.preroll; t += 1 / 60) this.update(0, 1000 / 60);
+      this.demoTime = 0;
+    }
     document.addEventListener('visibilitychange', this.onHide);
     this.upright?.addEventListener('change', this.onTurn);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -247,7 +273,7 @@ export class StageScene extends Phaser.Scene {
     return {
       score: this.score, hi: Math.max(this.hi, this.eligible() ? this.score : 0), ships: this.ships,
       section: sec.name === 'BOSS' ? this.stage.boss : sec.name, sectionBar: sec.i, sectionLen: sec.len,
-      beatInBar: ((this.beat.beat % 4) + 4) % 4, over: this.over, wave: this.wave, level: this.level, voices: this.voices, arena: this.arena,
+      beatInBar: ((this.beat.beat % 4) + 4) % 4, over: this.over && this.attract === undefined, wave: this.wave, level: this.level, voices: this.voices, arena: this.arena,
       hint: this.stage.hints?.[sec.name] ?? '', muted: isMuted(),
       paused: this.paused, device: this.device, choice: this.choice, ready: this.over && this.time.now > this.overAt, newHi: this.newHi,
       eligible: this.eligible(), boss: b && !b.dead ? { name: this.stage.boss, health: Math.max(0, b.hp / b.maxHp), open: b.open } : undefined,
@@ -262,6 +288,8 @@ export class StageScene extends Phaser.Scene {
 
   update(_time: number, deltaMs: number) {
     const dt = Math.min(deltaMs / 1000, 0.05);
+    // A demo is timed on the wall clock (it's about how long someone watches), and ends at a game over.
+    if (this.attract !== undefined && ((this.demoTime += deltaMs / 1000) > DEMO_SECS || this.over)) return this.leave();
     const inp = (this.controlState = this.controls.read());
     this.device = inp.device;
     if (inp.mute) toggleMute(this);
@@ -314,7 +342,11 @@ export class StageScene extends Phaser.Scene {
       this.shapeTerrain(sec);
       const look = this.stage.dropLook && (sec.name === 'DROP' || sec.name === 'BOSS') ? this.stage.dropLook : this.stage.look;
       if (look !== this.look) this.spectrum.setColors((this.look = look).spectrum);
-      if (sec.name === 'BOSS' && this.scripted && !this.boss) this.boss = makeBoss(this.stage.boss, this, (bar - sec.i) * 16, (TOP + HEIGHT) / 2);
+      if (sec.name === 'BOSS' && this.scripted && !this.boss) {
+        this.boss = makeBoss(this.stage.boss, this, (bar - sec.i) * 16, (TOP + HEIGHT) / 2);
+        // A demo's boss starts at half health, so it can fall (in its second phrase) before the demo ends.
+        if (this.attract !== undefined) this.boss.hp = Math.ceil(this.boss.maxHp / 2);
+      }
     }
     if (this.boss && !this.boss.dead) this.bossStep(step);
     if (i % 4 === 0 && !REDUCED) for (const f of this.foes) if (f.kind === 'chirp') f.x -= CHIRP.beatHop * (f.rev ? -1 : 1);
@@ -622,7 +654,7 @@ export class StageScene extends Phaser.Scene {
 
   /** Pauses or resumes: everything holds, the music too (the band schedules nothing while paused). */
   setPaused(on: boolean) {
-    if (on === this.paused || (on && (this.over || this.clearT >= 0))) return;
+    if (this.attract !== undefined || on === this.paused || (on && (this.over || this.clearT >= 0))) return;
     this.paused = on;
     this.sfx.pause(on);
     // A charge held into the pause is dropped, not released as a surprise beam on resume.
@@ -631,8 +663,16 @@ export class StageScene extends Phaser.Scene {
     touchControls.show(!on);
   }
 
-  /** Back to the title, keeping the score as the high score if this run may set it. */
+  /** Back to the title, keeping the score as the high score if this run may set it. In attract mode, the next demo. */
   leave() {
+    if (this.attract !== undefined) {
+      if (this.leaving) return;
+      this.leaving = true;
+      const next = this.attract + 1;
+      this.cameras.main.fadeOut(200);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.restart({ attract: next }));
+      return;
+    }
     if (this.eligible()) saveHi(this.score);
     this.scene.start('title');
   }
@@ -711,7 +751,8 @@ export class StageScene extends Phaser.Scene {
     if (was < CLEAR.boom && this.clearT >= CLEAR.boom) this.sfx.stageClear();
     if (this.clearT < CLEAR.panel) return false;
     const next = this.run.stage + 1;
-    if (next < STAGES.length) {
+    if (this.attract !== undefined) this.leave();
+    else if (next < STAGES.length) {
       this.scene.restart({ run: { ...this.run, stage: next, score: this.score, ships: this.ships, wave: this.wave, level: this.level, voices: this.voices } });
     } else {
       saveReached(next);

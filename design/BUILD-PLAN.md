@@ -6,33 +6,35 @@ This file is the resume point. Read **Status** first.
 
 ## Status
 
-**2026-12-04: M7 (touch and mobile): 7.1 built and committed; 7.2 (a real phone) waits on the user.**
+**2026-12-04: M8 (attract mode) built and committed. Session stopped here at the user's request.**
 
 - **Done:**
-  - The touch controls (floating stick, CHARGE, ECHO, II, auto-fire) and the portrait notice already existed from M3–M4. M7 adds the one piece that was missing: turning the phone upright mid-run pauses it. A `matchMedia('(orientation: portrait) and (pointer: coarse)')` change listener is added in `create` and removed on shutdown. Turning back to landscape leaves the run paused until RESUME.
-  - M7 also adds the first touch test.
+  - `?attract` (`?attract&seed=<n>` repeats a demo) skips the title and plays a silent demo with no input, nothing saved and no AudioContext.
+  - `src/pilot.ts`:
+    - `demoFor(seed)` picks the stage (the seed's turn through the five), then a drop (from two bars before it) or the boss (from a bar and a half before), plus a weapon (wave, level 2–3, 0–2 Voices).
+    - `Pilot` is ported from v1's pilot to v2's world. It takes a loose Echo or a pickup and lines up with the nearest enemy, or with the boss. Of the heights it could fly to, it picks the nearest one clear of shots in the next 0.6 s, solid sweeps, boss hazards and the frame. It also sends the Echo out and calls it back, and charges every eight beats.
+  - **Each demo:**
+    - plays its first 2.5 s unseen;
+    - ends after 40 s of wall clock, at a game over (with no panel), or after a stage clear, and the next seed starts;
+    - starts its boss at half health so it can fall.
+  - **The stage's controls** are now `Pick<Controls, 'read'>`, either the player's or the pilot. `setPaused` does nothing in attract mode.
 - **Verified:**
-  - `npm run build` is clean. m1 9/9, m2 35/35, m3 43/43, m4 28/28, m5 39/39, m6 17/17, pause-hi 30/30.
-  - **`node tools/m7-test.mjs . <out>` passes 15/15 at both 844×390 and 932×430.** It drives CDP touch events with mobile emulation, and runs each size in its own process. It checks:
-    - a touch on the title's speaker mutes without starting (this closes M6's review note), and a touch elsewhere starts;
-    - the stick, CHARGE and ECHO are on screen and at least 24 CSS px in radius;
-    - the stick flies the craft up and right as the thumb drags, and stops when the thumb lifts;
-    - the craft fires by itself;
-    - CHARGE held for two beats and let go fires a beam; ECHO tapped sends the Echo out;
-    - II pauses and hides the controls; RESUME resumes;
-    - turning upright shows the notice and pauses, and turning back keeps the pause;
-    - ten seconds of Stage I played by a weaving thumb score points and reach bar 5;
-    - CONTINUE by touch restarts the stage.
-  - **Mutations:** four; each was caught, and a no-change control stayed green: no pause on turning upright, the title's speaker ignoring touch, the stick below thumb size (caught at 844×390 only, since at 932×430 the halved stick still clears 24 px), and buttons ignoring taps.
-  - Screenshots looked at: the controls in the side bars, Stage I played by touch, game over at 932×430.
-- **Code review (five axes):**
-  - **Correctness:** the orientation listener is removed on shutdown, and it pauses only on turning upright.
-  - **Readability:** the change is three lines and a comment.
-  - **Architecture:** it reuses `setPaused`.
-  - **Security:** nothing new is stored or sent.
-  - **Performance:** frame times unchanged.
-- **For M9's polish:** at 844×390 the top bar's small text (HI, the section counter) is about 7 CSS px tall.
-- **7.2, waiting:** playing on a real phone needs the dev server reachable on the local network. This was asked of the user rather than done.
+  - **`node tools/attract-test.mjs . <out>` passes 14/14.** This is v1's test, copied. Its per-game block changed: `__overtone2`, ports 5273/9383, `pshots` for the core verb, and `playing` reads the HUD scene, since v1's `registry.get('hud')` doesn't exist in v2.
+  - **Heap check fixed openly:** it compared one 10 s sample with one 60 s sample. The live working set swings about 2 MB of 9 within a demo, so it failed 3 runs in 4 with no leak. A 30-demo restart probe showed flat texture and display-object counts and no heap trend. The check now takes the floor of six samples over 3 s at each point, with the 10% threshold unchanged. Three runs gave 6.5–7.1%. A planted leak of about 2 MB a minute fails it (28.5%). A planted 0.7 MB leak passes, but that's the 10% threshold's sensitivity, the same as before.
+  - Earlier suites: see the M8 commit (all rerun before it).
+  - **Not done, given the stop:** mutations of the attract wiring, and a look at the attract screenshots.
+- **Found by the pilot probe, open: criterion 4 (the chaos cap) fails in boss fights.** This is a scratch probe: the pilot plays each stage from bar 0 through its boss, mortal, with 99 ships.
+  - **Peak enemy shots before the boss:** 8, 19, 20, 25, 18.
+  - **Peak enemy shots in the boss fight,** all in phrase 2 (needles, squares, rings): 19, 28, 32, 37, 25.
+  - **Deaths:** I 0, II 2, III 0, IV 1, V 4. The pilot downs bosses I and II, but leaves III–V at 2–10% health by bar 110.
+  - M5 asserted the cap only up to bar 72, with a simpler pilot, so it never saw the bosses. Criterion 4 says "across an autopilot run of all five stages", so bosses count.
+- **Next (M9, first thing):** decide with the user how to meet criterion 4. The options:
+  - thin phrase 2 of bosses II–V, and Stage IV's turret drop, to 24 shots or fewer;
+  - or the user changes the criterion for bosses.
+
+  Then make the probe a tool (`tools/balance-probe.mjs`, the plan's "balance probe") that asserts criterion 4 with `Pilot`. Then the rest of M9.
+
+**M7 (2026-12-04):** committed as `3646854`. Turning a phone upright mid-run pauses it, and m7-test (15 checks, at both 844×390 and 932×430) plays the game by CDP touch. **7.2 (a real phone) was skipped by the user for now.** Noted for M9: the top bar's small text is about 7 CSS px tall at 844×390.
 
 **M6 (2026-12-04):** committed as `5165dca`. Changes:
 - the HUD's Voices, speaker and section hints;
@@ -81,7 +83,7 @@ Next: on the user's go-ahead, milestone 1.
 2. `git status` and `git config user.email` (must be the leeeeeroyj noreply address); `ls .git/hooks/pre-commit .git/hooks/pre-push`.
 3. Load only what the current milestone needs: its section below, the files it names, and the copy-map rows it uses.
 4. The concept sheet's script is the reference for the pilot, the fire table, the spring grid and pixel shatter. Read it instead of re-deriving them.
-5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1–7 and `node tools/pause-hi-test.mjs . <out>` (each starts its own dev server on its own port, beside any running one). Dev hooks: `?arena` (the roster on a loop), `?boss` (two bars before the boss).
+5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1–7, `node tools/pause-hi-test.mjs . <out>` and `node tools/attract-test.mjs . <out>` (each starts its own dev server on its own port, beside any running one). Dev hooks: `?arena` (the roster on a loop), `?boss` (two bars before the boss).
 
 ---
 
@@ -811,3 +813,9 @@ None open. The review questions were answered on 2026-12-04 (Decisions).
   - **code-review-and-quality:** mutations and a diff read. The stick mutation showed one size alone wouldn't have caught it, which justifies testing both sizes.
   - **context-engineering:** this entry; M6 condensed.
   - **source-driven-development** added nothing new: `matchMedia` change events are standard, and the CDP touch and emulation calls were already in the harness.
+- **M8 (2026-12-04):**
+  - **debugging-and-error-recovery** earned its place: the failing heap check was traced to sampling, not a leak, with a 30-restart probe and a within-demo probe. The fix was proven by planting leaks, not by rerunning until green.
+  - **code-review-and-quality:** cut short by the user's stop; mutations not run.
+  - **incremental-implementation:** the pilot, then the wiring, then the test.
+  - **source-driven-development** added nothing: no new Phaser APIs beyond those already used.
+  - The pilot probe surfaced the chaos-cap miss that M5's narrower check let through.

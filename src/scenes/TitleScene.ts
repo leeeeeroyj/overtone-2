@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ATTRACT, attractSeed } from '../attract';
 import { BeatClock } from '../beat';
 import { COLORS, FACING, PLAYER_ANGLE, RENDER_SCALE, SPRITES, TEXT, WIDTH } from '../config';
 import { Controls } from '../controls';
@@ -47,6 +48,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create() {
+    // Attract mode skips the title: straight into a demo.
+    if (ATTRACT) return void this.scene.start('stage', { attract: attractSeed() });
     fitCamera(this, RENDER_SCALE);
     this.cameras.main.fadeIn(250);
     const cx = WIDTH / 2;
