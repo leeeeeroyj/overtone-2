@@ -55,6 +55,25 @@ export class SpringGrid {
     }
   }
 
+  /**
+   * A steady push for `dt` s, (fx, fy) px/s² at (x, y) falling to 0 at `radius`: the craft's wake, which bends the
+   * grid behind it as it flies.
+   */
+  push(x: number, y: number, fx: number, fy: number, radius: number, dt: number) {
+    const { cols, rows } = this;
+    for (let c = 0; c < cols; c++) {
+      const nx = this.restX(c);
+      if (Math.abs(nx - x) > radius) continue;
+      for (let r = 0; r < rows; r++) {
+        const d = Math.hypot(nx - x, this.restY(r) - y);
+        if (d >= radius) continue;
+        const f = (1 - d / radius) * dt, i = c * rows + r;
+        this.vx[i] += fx * f;
+        this.vy[i] += fy * f;
+      }
+    }
+  }
+
   /** Every node at rest. */
   reset() {
     for (const a of [this.dx, this.dy, this.vx, this.vy]) a.fill(0);

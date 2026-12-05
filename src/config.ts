@@ -38,13 +38,15 @@ export const PLAYER_ANGLE = -90;
 
 /**
  * How each enemy sprite is turned to face the craft, as drawn on a floor or in the air: degrees, and flipped top to
- * bottom. Chirps and Tickers are drawn head-up, so they turn a quarter to face left; Thumpers are drawn upside down.
- * One that hangs from the ceiling flips again.
+ * bottom. Chirps, Tickers, Clappers and Steppers are drawn head-up, so they turn a quarter to face left; Thumpers are
+ * drawn upside down. One that hangs from the ceiling is mirrored top to bottom on screen.
  */
 export const FACING: Partial<Record<SpriteKey, { angle?: number; flipY?: boolean }>> = {
   chirp: { angle: -90 },
   ticker: { angle: -90 },
   thumper: { flipY: true },
+  clapper: { angle: -90 },
+  stepper: { angle: -90 },
 };
 
 /** Stage I's tempo, beats per minute. */
@@ -102,23 +104,91 @@ export const PLAY = {
   gameOver: 1.2,
 };
 
-/** Your shots: speed px/s and damage. */
+/** Your notes: speed px/s and damage. */
 export const GUN = {
   note: { speed: 300, dmg: 1 },
-  /** The Echo's SAW fan: darts, spread (rad) between them, speed, damage at L1 and L2+. */
-  saw: { n: 3, nL3: 5, spread: 0.16, speed: 260, dmg: [1, 1.5] },
 };
+
+/** The waveforms the Echo fires, in the order the Patch's facets show them (top to bottom). */
+export const WAVE_ORDER = ['saw', 'square', 'sine'] as const;
+export type Wave = (typeof WAVE_ORDER)[number];
+
+/**
+ * Each waveform at levels 1-3 (array index 0-2). SAW: a fan of darts, `spread` rad apart. SQUARE: pulses at the
+ * angles given (radians, mirrored up and down) that bounce off the floor and ceiling. SINE: two crossing strands
+ * `amp` px high that pass through terrain.
+ */
+export const WAVES = {
+  saw: { n: [3, 3, 5], spread: 0.16, speed: 260, dmg: [1, 1.5, 1.5] },
+  square: { angles: [[0.61], [0.61], [0.61, 0.3]], speed: 200, bounces: [1, 2, 2], dmg: [1.5, 2, 2] },
+  sine: { amp: [8, 12, 16], speed: 230, dmg: [1.2, 1.6, 2] },
+};
+
+/**
+ * The Echo away from the craft: launched at `launch` px/s, it slows to hover at `hoverX` and drifts to your height at
+ * `follow` px/s; recalled, it homes at `recall` px/s and joins whichever end touches it (`catch` px).
+ */
+export const ECHO = { offset: 11, launch: 260, hoverX: WIDTH - 130, follow: 40, recall: 230, catch: 11 };
+
+/** Voices: up to `max`, `offset` px above and below the craft; they block shots within `r` px. */
+export const VOICE = { max: 2, offset: 11, r: 4, scale: 0.75, fullBonus: 500 };
+
+/**
+ * CHARGE: hold to fill a tier per beat held (at `tierAt` beats); let go for a beam that sweeps right, piercing.
+ * A release at `resonantTier` or higher within RESONANT_WINDOW of a beat is resonant: `resonant`x width and damage,
+ * and its kills pay double.
+ */
+export const CHARGE = {
+  tierAt: [0.85, 1.85, 2.85],
+  width: [0, 6, 10, 16],
+  dmg: [0, 3, 6, 12],
+  resonantTier: 2,
+  resonant: 1.5,
+  /** The beam's head speed and longest length, px/s and px. */
+  speed: 560,
+  length: 280,
+};
+
+/** Pickups drift with the world; you take one within `catch` px (a Patch's facets are `facet` px apart). */
+export const PICKUP = { drift: 30, catch: 8, facet: 11 };
 
 /** The parts that don't fire are listed too. r is the hit radius, sc the sprite scale. */
 export const FOES = {
   chirp: { hp: 1, pts: 100, r: 5, sc: 1 },
+  ticker: { hp: 2, pts: 150, r: 5, sc: 1 },
   thumper: { hp: 3, pts: 200, r: 6, sc: 1 },
+  clapper: { hp: 3, pts: 250, r: 6, sc: 1 },
+  sweeper: { hp: 10, pts: 400, r: 12, sc: 2 },
+  stepper: { hp: 2, pts: 200, r: 5, sc: 1 },
+  carrier: { hp: 4, pts: 300, r: 6, sc: 1 },
 } as const;
 export type FoeKind = keyof typeof FOES;
 
 /** Enemy shots: speed px/s and hit radius px. Each kind has its own shape. */
 export const ESHOT = {
+  /** Thumper: one hollow ring, slow, aimed. */
   ring: { speed: 68, r: 4 },
+  /** Ticker: three needles in a line, `gap` px apart, fast, aimed. */
+  needle: { speed: 130, r: 2, n: 3, gap: 7 },
+  /** Clapper: four squares in a fan about the aim, angles in radians. */
+  square: { speed: 78, r: 2.5, fan: [-0.39, -0.13, 0.13, 0.39] },
+  /** Stepper: a triangle thrown to land where the craft is after `flight` s, under `gravity` px/s² towards its side. */
+  tri: { r: 2.5, flight: 1.1, gravity: 220 },
+};
+
+/**
+ * Sweeper: a line `length` px from it. It's dotted (harmless) from its fire step for `dotted` sixteenths, then solid
+ * for `solid` sixteenths, turning through `arc` radians across where the craft was. `r` is its hit half-width.
+ */
+export const SWEEP = { length: 460, dotted: 4, solid: 8, arc: 0.7, r: 1.5 };
+
+/** How the enemies move, px/s. Sweepers glide in to `holdX`, hold `hold` s, then leave. */
+export const MOVE = {
+  ticker: { speed: 48, track: 22, wobble: 8 },
+  clapper: { speed: 30, bob: 10 },
+  sweeper: { enter: 45, holdX: WIDTH - 52, hold: 15, leave: 50 },
+  stepper: { walk: 16 },
+  carrier: { speed: 28, bob: 12 },
 };
 
 /** Chirps: formation spacing and flight. */
@@ -130,8 +200,6 @@ export const TERRAIN = {
   wavelength: 170,
   /** Clearance from the screen edges to the wave's centre line, px. */
   inset: 16,
-  /** How much the kick swells the wave. */
-  kick: 0.35,
 };
 
 /** The spring grid behind the action. */
@@ -142,6 +210,21 @@ export const TERRAIN = {
  * peak cap is held `hold` s.
  */
 export const SPECTRUM = { fft: 8192, pitch: 8, lo: 50, hi: 5000, tilt: 0.045, height: 40, seg: 2, fall: 1.6, hold: 0.35, alpha: 0.45 };
+
+/**
+ * The map's colours, kept off the shots' (enemy pink-red, player pale cyan) and stepped in lightness, dark to bright:
+ * grid, fill, spectrum, edge. The spectrum runs violet (bass) to blue to teal (treble). None of it carries information.
+ */
+export const MAP = {
+  grid: 0x6a4cff,
+  fill: 0x0c0a1e,
+  spectrum: [0x8a4dff, 0x3d7bff, 0x1fd6b4],
+  edge: 0xffd27a,
+  dots: 0xffb050,
+};
+
+/** The craft's wake in the grid: a push `behind` px back from the craft, against its flight, within `radius` px. */
+export const WAKE = { behind: 10, radius: 24, strength: 120 };
 
 export const GRID = { size: 13, stiffness: 30, coupling: 60, damping: 3, maxDisplace: 10 };
 

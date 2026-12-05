@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, HEIGHT, HUD_SCALE, TEXT, TOP, WIDTH } from '../config';
+import { glyph } from '../glyphs';
 import { label } from '../text';
 import { fitCamera } from '../view';
 import type { StageScene } from './StageScene';
@@ -10,8 +11,8 @@ const W = WIDTH * U;
 const H = HEIGHT * U;
 
 /**
- * The top bar (score, high score, song section, beat lamp, ships), the section banner and the game-over panel,
- * drawn from the stage's `hud()` each frame. M6 adds the weapon, Voices, pause and sound.
+ * The top bar (score, high score, waveform and level, song section, beat lamp, ships), the section banner and the
+ * game-over panel, drawn from the stage's `hud()` each frame. M6 adds Voices, pause and sound.
  */
 export class HudScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
@@ -19,6 +20,7 @@ export class HudScene extends Phaser.Scene {
   private hi!: Phaser.GameObjects.Text;
   private section!: Phaser.GameObjects.Text;
   private banner!: Phaser.GameObjects.Text;
+  private arena!: Phaser.GameObjects.Text;
   private over!: Phaser.GameObjects.Text[];
   private lastSection = '';
   private bannerT = 0;
@@ -35,6 +37,7 @@ export class HudScene extends Phaser.Scene {
     this.score = t(12, 7, '', 14, TEXT.ink);
     this.hi = t(86, 9, '', 11, TEXT.dim);
     this.section = t(W / 2 - 26, 9, '', 11, TEXT.ink, 'right');
+    this.arena = t(W / 2 + 60, 9, 'ARENA', 11, TEXT.dim);
     this.banner = t(W / 2, H / 2 - 30, '', 28, TEXT.ink, 'center', true).setAlpha(0);
     this.over = [t(W / 2, H / 2 - 40, 'GAME OVER', 36, TEXT.ink, 'center', true), t(W / 2, H / 2 + 20, 'ENTER  ·  TITLE', 14, TEXT.dim, 'center')];
     for (const o of this.over) o.setVisible(false);
@@ -67,6 +70,13 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(1.2, COLORS.ink, 1).strokeRect(x, y, 10, h);
       if (k === s.beatInBar) g.fillStyle(COLORS.ink, 1).fillRect(x, y, 10, h);
     }
+    // The waveform: its glyph, and a pip per level, filled up to the level (shape, not colour).
+    glyph(g, s.wave, 200, 16, COLORS.ink, 1.6);
+    for (let k = 0; k < 3; k++) {
+      g.lineStyle(1, COLORS.ink, 1).strokeRect(218 + k * 9, 12, 6, 8);
+      if (k < s.level) g.fillStyle(COLORS.ink, 1).fillRect(218 + k * 9, 12, 6, 8);
+    }
+    this.arena.setVisible(s.arena);
     // Ships: small arrowheads.
     for (let k = 0; k < Math.min(s.ships, 6); k++) {
       const x = W - 130 + k * 16;

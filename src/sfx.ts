@@ -11,6 +11,7 @@ const FX_GAIN = 0.85;
  */
 export class Sfx {
   readonly played = new Map<string, number>();
+  private charge: OscillatorNode | undefined;
 
   constructor(private readonly synth: Synth, private readonly band: Band, private readonly beat: BeatClock) {}
 
@@ -74,6 +75,90 @@ export class Sfx {
     const r = this.chord()[0];
     this.tone('sine', mf(r), mf(r - 12), 0.35, 0.45);
     this.tone('sine', 120, 50, 0.15, 0.4);
+  }
+
+  /** The hat part: three ticks, a thirty-second apart. */
+  ticker() {
+    this.count('ticker');
+    const t = this.synth.now, gap = this.beat.spb / 8;
+    for (let k = 0; k < 3; k++) this.hiss(0.22 - k * 0.04, 0.03, 'highpass', 8000 + k * 1200, t + k * gap, 2);
+  }
+
+  /** The snare part: a clap, three quick bursts and a tail. */
+  clapper() {
+    this.count('clapper');
+    const t = this.synth.now;
+    for (let k = 0; k < 3; k++) this.hiss(0.3, 0.02, 'bandpass', 1400, t + k * 0.012, 1.5);
+    this.hiss(0.28, 0.16, 'bandpass', 1200, t + 0.036, 1.2);
+  }
+
+  /** The bass part, as the Sweeper's line goes solid: a filtered saw on the root, held for the sweep. */
+  sweeper(dur: number) {
+    this.count('sweeper');
+    const r = mf(this.chord()[0] - 12);
+    this.synth.voice('sawtooth', r, r, dur, 0.22 * FX_GAIN, undefined, { cutoff: [300, 1800], q: 6 });
+  }
+
+  /** The arpeggio part: a pluck, rising through the chord with each of the bar's three throws (n = 0-2). */
+  stepper(n: number) {
+    this.count('stepper');
+    const f = mf(this.chord()[n % 3] + 24);
+    this.tone('square', f, f, 0.12, 0.06, undefined, [3500, 600]);
+  }
+
+  /** The charge filling: a tone that rises with each tier and through each beat. Call every frame while held. */
+  chargeTo(tier: number, partBeat: number) {
+    if (!this.charge) {
+      this.count('chargeTo');
+      this.charge = this.synth.drone('sine', 220, 0.04);
+    }
+    this.charge?.frequency.setTargetAtTime(mf(this.chord()[0] + 12) * 2 ** (tier / 2) * (1 + partBeat * 0.25), this.synth.now, 0.05);
+  }
+
+  chargeStop() {
+    try {
+      this.charge?.stop();
+    } catch {
+      // Already stopped.
+    }
+    this.charge = undefined;
+  }
+
+  /** A beam released, longer for higher tiers; a resonant one rings a bell on the chord, with its fifth. */
+  beam(tier: number, resonant: boolean) {
+    this.count('beam');
+    this.tone('sawtooth', 880, 110, 0.35 + tier * 0.1, 0.12, undefined, [5000, 400]);
+    if (resonant) {
+      this.count('resonant');
+      const [r, , fifth] = this.chord();
+      this.bell(mf(r + 36), 0.1, 1.4);
+      this.bell(mf(fifth + 36), 0.05, 1.1);
+    }
+  }
+
+  private bell(f: number, vol: number, dur: number) {
+    this.tone('sine', f, f, dur, vol);
+    this.tone('sine', f * 2.76, f * 2.76, dur * 0.5, vol * 0.4);
+    this.tone('sine', f * 5.4, f * 5.4, dur * 0.25, vol * 0.2);
+  }
+
+  /** The Echo launched: a rising sweep. */
+  echoOut() {
+    this.count('echoOut');
+    this.tone('sine', 300, 1200, 0.18, 0.1);
+    this.hiss(0.05, 0.18, 'bandpass', 800, undefined, 4);
+  }
+
+  /** The Echo called back: a falling sweep. */
+  echoBack() {
+    this.count('echoBack');
+    this.tone('sine', 1200, 300, 0.18, 0.09);
+  }
+
+  /** The Echo knocked loose: a sagging warble. */
+  echoLoose() {
+    this.count('echoLoose');
+    this.synth.voice('square', 620, 180, 0.45, 0.05 * FX_GAIN, undefined, { cutoff: [2000, 300], vibrato: 60 });
   }
 
   /** A whole formation: the chord rung in two octaves. */

@@ -28,12 +28,12 @@ export class Effects {
   }
 
   /** Breaks a sprite drawn at (x, y), `scale` times, flipped and turned `angle` degrees, into its pixels flying outwards. */
-  shatter(key: SpriteKey, x: number, y: number, scale = 1, flipY = false, angle = 0) {
+  shatter(key: SpriteKey, x: number, y: number, { scale = 1, flipX = false, flipY = false, angle = 0 } = {}) {
     const every = REDUCED ? 3 : 1;
     const cos = Math.cos((angle * Math.PI) / 180), sin = Math.sin((angle * Math.PI) / 180);
     PIXELS[key]?.forEach(([px, py, c], n) => {
       if (n % every || this.particles.length >= FX.particles) return;
-      const ux = (px - 7.5) * scale, uy = (flipY ? 7.5 - py : py - 7.5) * scale;
+      const ux = (flipX ? 7.5 - px : px - 7.5) * scale, uy = (flipY ? 7.5 - py : py - 7.5) * scale;
       const lx = ux * cos - uy * sin, ly = ux * sin + uy * cos;
       this.particles.push({ x: x + lx, y: y + ly, vx: lx * rnd(5, 12) + rnd(-15, 15), vy: ly * rnd(5, 12) + rnd(-15, 15), life: rnd(0.5, 1.1), c, sz: scale });
     });

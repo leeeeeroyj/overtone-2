@@ -132,10 +132,11 @@ await run(`s.craft.invuln = 1e9; s.echo.blink = 1; s.craft.x = s.echo.x - 4; s.c
 await sleep(200);
 check('  and touching it takes it back', (await run(`return s.echo.mode;`)) !== 'loose');
 
+// M2's seven sounds by name (m3-test checks every sound Sfx has).
 const sounds = await run(`
-  const names = Object.getOwnPropertyNames(Object.getPrototypeOf(s.sfx)).filter((n) => !['constructor', 'count', 'chord', 'next16', 'tone', 'hiss'].includes(n));
-  return { names, missing: names.filter((n) => !s.sfx.played.get(n)) };`);
-check(`every sound is played (${sounds.names.length}: ${sounds.names.join(', ')})`, sounds.names.length >= 7 && sounds.missing.length === 0, sounds.missing.join(', '));
+  const names = ['note', 'kill', 'hit', 'death', 'thumper', 'chordBonus', 'pickup'];
+  return { names, missing: names.filter((n) => typeof s.sfx[n] !== 'function' || !s.sfx.played.get(n)) };`);
+check(`every M2 sound is played (${sounds.names.length}: ${sounds.names.join(', ')})`, sounds.missing.length === 0, sounds.missing.join(', '));
 
 // ---- 2.5 The look: grid, shatter, draw order. ----
 await run(`s.clearField(); s.craft.invuln = 1e9;`);
@@ -164,9 +165,9 @@ check('in play, Chirps face left and Thumpers stand the right way up on floor an
 // Shards start where the sprite's pixels were drawn: turned -90 degrees, (x, y) from the centre goes to (y, -x).
 const shards = await run(`
   const e = s.effects, n = e.particles.length;
-  e.shatter('chirp', 200, 100, 1, false, 0);
+  e.shatter('chirp', 200, 100);
   const flat = e.particles.slice(n).map((q) => [q.x - 200, q.y - 100]);
-  e.shatter('chirp', 200, 100, 1, false, -90);
+  e.shatter('chirp', 200, 100, { angle: -90 });
   const turned = e.particles.slice(n + flat.length).map((q) => [q.x - 200, q.y - 100]);
   return { count: flat.length, err: Math.max(...flat.map(([x, y], k) => Math.hypot(turned[k][0] - y, turned[k][1] + x))) };`);
 check('  and a turned sprite shatters from where its pixels were drawn', shards.count > 40 && shards.err < 1e-9, JSON.stringify(shards));

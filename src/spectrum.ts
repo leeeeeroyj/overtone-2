@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { HEIGHT, SPECTRUM, TOP, WIDTH } from './config';
+import { HEIGHT, MAP, SPECTRUM, TOP, WIDTH } from './config';
 import type { Terrain } from './terrain';
 import { REDUCED } from './view';
 
@@ -16,6 +16,8 @@ export class Spectrum {
   /** Each bar's analyser bins, first and last, and its treble tilt. */
   private readonly bins: [number, number][];
   private readonly tilt: number[];
+  /** Each bar's colour, along MAP.spectrum's stops. */
+  private readonly colors: number[];
   private readonly data: Uint8Array<ArrayBuffer> | undefined;
 
   constructor(private readonly analyser: AnalyserNode | undefined) {
@@ -29,6 +31,7 @@ export class Spectrum {
       const a = Math.round(hz(i) / binHz);
       return [a, Math.max(a, Math.round(hz(i + 1) / binHz) - 1)];
     });
+    this.colors = this.levels.map((_, i) => along(MAP.spectrum, i / (n - 1)));
     this.tilt = this.levels.map((_, i) => SPECTRUM.tilt * Math.log2(hz(i) / SPECTRUM.lo));
     if (analyser) this.data = new Uint8Array(analyser.frequencyBinCount);
   }
@@ -48,12 +51,12 @@ export class Spectrum {
   }
 
   /**
-   * The segments and caps to draw, [x, y, w, h, alpha], in the floor and the ceiling. The terrain's edge cuts each bar
+   * The segments and caps to draw, [x, y, w, h, alpha, colour], in the floor and the ceiling. The terrain's edge cuts each bar
    * off a pixel short of it.
    */
   rects(terrain: Terrain) {
     const { pitch, seg, height, alpha } = SPECTRUM;
-    const out: [number, number, number, number, number][] = [];
+    const out: [number, number, number, number, number, number][] = [];
     for (const top of [true, false]) {
       const ys = terrain.rows(top);
       this.levels.forEach((level, i) => {
@@ -64,17 +67,25 @@ export class Spectrum {
         const at = (h: number, size: number) => (top ? TOP + h : HEIGHT - h - size);
         const segs = Math.floor(Math.min(level * height, room) / (seg + 1));
         // Segments brighten as the bar grows.
-        for (let s = 0; s < segs; s++) out.push([x, at(s * (seg + 1), seg), w, seg, alpha * (0.5 + (0.5 * (s + 1) * (seg + 1)) / height)]);
+        for (let s = 0; s < segs; s++) out.push([x, at(s * (seg + 1), seg), w, seg, alpha * (0.5 + (0.5 * (s + 1) * (seg + 1)) / height), this.colors[i]]);
         const cap = Math.round(this.peaks[i] * height);
-        if (!REDUCED && this.peaks[i] > 0.02 && cap < room) out.push([x, at(cap, 1), w, 1, alpha]);
+        if (!REDUCED && this.peaks[i] > 0.02 && cap < room) out.push([x, at(cap, 1), w, 1, alpha, this.colors[i]]);
       });
     }
     return out;
   }
 
-  /** Bars and caps in one dim colour, so a cap can't pass for a shot. */
-  draw(g: Phaser.GameObjects.Graphics, terrain: Terrain, color: number) {
+  /** Each cap in its bar's dim colour, so it can't pass for a shot. */
+  draw(g: Phaser.GameObjects.Graphics, terrain: Terrain) {
     g.clear();
-    for (const [x, y, w, h, a] of this.rects(terrain)) g.fillStyle(color, a).fillRect(x, y, w, h);
+    for (const [x, y, w, h, a, color] of this.rects(terrain)) g.fillStyle(color, a).fillRect(x, y, w, h);
   }
+}
+
+/** The colour `t` (0-1) of the way along evenly spaced stops, mixed channel by channel. */
+function along(stops: readonly number[], t: number) {
+  const f = t * (stops.length - 1), k = Math.min(stops.length - 2, Math.floor(f)), u = f - k;
+  const ch = (c: number, s: number) => (c >> s) & 255;
+  const mix = (s: number) => Math.round(ch(stops[k], s) + (ch(stops[k + 1], s) - ch(stops[k], s)) * u) << s;
+  return mix(16) | mix(8) | mix(0);
 }

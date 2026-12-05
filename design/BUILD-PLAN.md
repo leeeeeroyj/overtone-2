@@ -6,53 +6,45 @@ This file is the resume point. Read **Status** first.
 
 ## Status
 
-**2026-12-04: M2 (first playable) committed after two rounds of the user's play.**
+**2026-12-04: M3 (full roster) committed after the user played the arena ("looking good").**
 
-- **Feedback round 2 (user):**
-  - **Spectrum in the terrain:** the bars now rise from the screen's bottom edge inside the floor, mirrored from the top in the ceiling, and the terrain's edge cuts them off a pixel short. Nothing is drawn in the playing field. The range is 50 Hz–5 kHz with a 3 dB/octave tilt (measured: above 1.6 kHz the bars averaged under the cutoff, which left the right 40% of the screen flat). The bars use a fixed scale (`height` 40 px), because scaling to the local depth made them read as scattered dashes.
-  - **Pixel edges:** the floor and ceiling are drawn in whole design pixels: runs of columns as rects, with a joined, stepped edge, to match the sprites. Collision still uses the exact curve, which the drawn row matches to within half a pixel.
-  - **Room for the spectrum:** `TERRAIN.inset` 10 → 16, so the playing field is about 12 px shorter.
-  - **Grid:** squares 16 → 13 px.
-  - m2-test is now 35 checks: every spectrum rect inside the floor or ceiling, and the edge in whole pixels on the collision line. Mutation: floor bars allowed 6 px past the edge failed the check.
-
-- **Feedback round 1 (user):**
-  - **Facing:** Chirps and Tickers turn -90° to face the craft, and Thumpers flip, in play and in the title lineup (`FACING` in config). A ceiling Thumper flips back. A kill shatters from the turned pixels (`shatter` takes an angle; the craft's shatter now passes `PLAYER_ANGLE` too).
-  - **Spectrum:** v1's spectrum range returns as `spectrum.ts`: 52 segmented bars standing on the floor wave, read from an `AnalyserNode` on the synth's limiter, so it shows the sound actually playing. Peak caps are held, then fall. Under reduced motion, the bars ease and have no caps. Caps share the bars' dim blue, because pale caps read as the player's note shots.
-  - The test harness passes Vite's `--bypass-lock`, because Vite 8 refuses a second dev server for a project while the player's own is running.
-  - m2-test is now 33 checks: title and in-play facing, shards from turned pixels, the spectrum standing with the music and falling flat when muted. Mutations (spectrum ignoring the analyser, shatter ignoring the angle) each failed their check.
-
+- **Round 3 (user, after M2):**
+  - **No beat pulse on the map:** the floor and ceiling no longer swell on the kick, the edge, its glow and dots and the grid no longer brighten with it, and the drop's random beat pushes on the grid are gone. Explosions, hits and kills still push the grid.
+  - **The craft's wake:** flying bends the grid behind the craft, against its flight (`WAKE`: a push 10 px back, 24 px across), about 2 px at most, and it settles when you stop. Off under reduced motion.
+  - **Map colours** (`MAP`): a violet grid, a deep indigo fill, the spectrum from violet (bass) through blue to teal (treble), and gold edges. They step from dark to bright, so the layers part by lightness too, and they stay off both shot colours (enemy pink-red, player pale cyan).
 - **Done:**
-  - **2.1** `beat.ts` and `synth.ts` from v1 (mute key `overtone-2-muted`, plus a `detune` voice option); `music.ts` is a new sixteenth-step `Band` with a lookahead scheduler; `songs/1.ts` is Stage I's song in song form (A minor, Am F C G, 128 BPM).
-  - **2.2** `controls.ts`, `touch.ts` and `hi.ts` from v1 (key `overtone-2-hi`). `StageScene` adds flight, a note on every sixteenth, the Echo on the nose firing a SAW fan of three on every eighth, and `terrain.ts` (the waveform floor and ceiling, which bounce you back and cost a hit).
-  - **2.3** `parts.ts` (the fire table) and the Thumper: a ring aimed at you on steps 0 and 8, white for the half-beat before.
-  - **2.4** Chirp flocks of five, the CHORD bonus, score, extra ships, the hit ladder (Voice, level, Echo knocked loose, ship) and respawn in place. `sfx.ts` has seven sounds. Game over returns to the title.
-  - **2.5** `grid.ts` (the spring grid), `effects.ts` (pixel shatter, streaks, rings, popups, shake, with caps in `FX`) and `sprites.ts` (rimmed copies and pixel lists, baked at load).
-  - A minimal `HudScene` (score, HI, section and bar, beat lamp, ships, section banner, game over) and a start prompt on the title. The full HUD is M6.
-  - `stages/1.ts` holds M2's spawn script: Chirps and Thumpers over the 72-bar form, which loops until the boss arrives in M4.
+  - **3.1** The rest of the band. Moving and firing per kind are in `entities/foes.ts` (`moveFoe`, `fireFoe`). Each kind has its own shot and sound:
+    - **Ticker** (hat, steps 2 and 10): three pointed needles in a line, three ticks.
+    - **Clapper** (snare, steps 4 and 12): a fan of four filled squares, a clap.
+    - **Stepper** (arpeggio, steps 12, 13 and 14, floor or ceiling): a triangle thrown in an arc to land where the craft was, with rising plucks.
+    - **Sweeper** (bass, every other bar): a line dotted for a beat (with its arc marked), then solid for two beats as it turns across where the craft was, with a filtered saw bass.
+    - **Carrier:** drops a Patch, then a Voice, in turn.
+  - **3.2** The Patch: three facet boxes (SAW, SQUARE, SINE glyphs); the one level with the craft is outlined solid, the others dotted. Taking your own waveform levels it up (to 3); another switches to it at your level. SQUARE pulses bounce off the floor and ceiling; SINE strands pass through terrain. Voices (up to 2, then +500) fly above and below the craft, fire notes on the eighths and block shots. The HUD shows the waveform's glyph and level pips.
+  - **3.3** Charge (tiers on the beats held, the arc ring, a solid white ring when a release would resonate), the beam (piercing, wiping enemy shots in its path, ×1.5 and kills ×2 when resonant), and the Echo out (flies ahead, hovers, drifts to your height, fires every quarter) and back (joins the end it touches). A hit while the Echo is out costs a ship.
+  - **Arena** (dev only, `?arena`): the whole roster on a 16-bar loop, with a Carrier every eight bars.
 - **Verified:**
   - `npm run build` is clean.
-  - `node tools/m1-test.mjs . <out>` passes 9/9.
-  - `node tools/m2-test.mjs . <out>` passes 28/28: the clock stays locked through a 300 ms stall (one re-anchor, the kicks after it on the clock's beats); flight and fire on the sixteenths; the Echo's SAW on the eighths; the floor's bounce and hit; the fire table; a hand-driven clock for the Thumper's steps and white warning; CHORD and a broken flock; the hit ladder and respawn; the Echo knocked loose and taken back; all seven sounds played; grid displacement and shatter on a kill; enemy shots above every other layer; game over to title.
-  - Screenshots looked at.
-  - Frame time is in the ledger below.
+  - The m1 test passes 9/9 and the m2 test 35/35.
+  - `node tools/m3-test.mjs . <out>` passes 43/43. It checks: the map still through two bars of the drop; the wake behind the craft, slight, settling. Each part on its steps with its shape and sound, on a hand-driven clock (needles collinear, the fan symmetric about the aim, the triangle landing on the craft, the sweep dotted then solid then gone, crossing the aim, hitting). Carrier drops, facets by height, level and switch, Voices (cap, bonus, fire, block). Each waveform's count, SQUARE's bounce, SINE through terrain. Charging silences the gun; resonance at 0.02 and 0.08 s but not 0.10 s, tier 1 never; resonant kills ×2; the beam wipes only shots in its path; Echo cadence attached and out; the end it joins; the ladder with the Echo out. ECHO and CHARGE by key in real time; every Sfx sound played.
+  - **Mutations:** a 30% wider resonance window, reversed facets, an Echo that's out firing on the eighths, a forward wake and the old ladder failed six checks between them.
+  - Screenshots looked at, at 1× and in grayscale (readability list in Decisions).
 - **Bugs found and fixed:**
-  - A knocked-loose Echo drifted straight back onto the craft, so losing it cost nothing; four Echo hits in a row cost no ship. It's now flung 40 px ahead and can't be retaken for 0.6 s (`PLAY.echoKnock`, `PLAY.echoRegrab`), with a test.
-  - **Prove-It:** the music and the stage would have looped the form separately; after bar 72 the band would have played the "BOSS" section. The check "bar 72 is bar 0 again" failed first, then passed once both used one `formStep`.
-  - A scene field named `input` shadowed Phaser's `scene.input`, which the code style already warns against; renamed to `controlState`.
-  - The Echo's glow stayed on the game-over screen, and the SAW darts and the Echo's glow read as flat discs. All three were redrawn.
+  - The Ticker's needles had round glows, so three read as a chain of beads. They now have streak glows.
+  - In grayscale, the needles and your notes were both short dashes. Needles are now pointed slivers.
+  - SINE strands drew as brackets; their tail is now 14 px.
+- **Test fixes, made openly:**
+  - The m2 check "every sound is played" enumerated every Sfx method, so it failed once M3 added sounds the m2 test can't play. It now names M2's seven sounds, and m3-test carries the full every-method check.
+  - The m3 fan check compared raw `atan2` angles, which wrap near ±π for a shot fired left. It now wraps each difference.
+  - The m2 shatter calls moved to `shatter`'s new options form.
 - **Code review (five axes):**
-  - **Mutation step:** flipping the hit ladder's Echo condition failed 5 checks, and widening the warning window failed 2.
-  - **Simplified:** stage state is set only in `create`; an untyped `Object.assign(this, …)` became checked assignments; a dead `ships >= 0` check went; `placeFoe` adds the enemy it makes.
-  - **Security:** nothing new crosses a boundary; storage stays in try/catch.
-  - **Performance:** a steady 60 fps headless.
-- **Philosophy checklist on the first playable (1.7):**
-  - **Beginner within a minute:** likely. The intro has one flock, the first Thumper comes at bar 4, and two cheap hits come before a ship. The user's play decides.
-  - **Depth:** not yet. Resonant timing, Echo placement and facets arrive in M3.
-  - **Risk and reward:** only the Echo's contact damage so far; charge and Echo-out are M3.
-  - **Simple controls:** fly and fire.
-  - **Feels good:** in-key notes, chord-stab kills on the next sixteenth, CHORD, shatter and grid ripples. The user's ear and eye decide.
-  - **Fair failure:** every ring is warned for a half-beat, the edges bounce rather than kill, and respawn is in place.
-- **Next:** the user's round-3 notes (map colours, no beat pulse, a propulsion warp), then M3 (full roster), starting with 3.1, the rest of the band.
+  - **Correctness:** walked through the ladder, the Echo modes, charge reset on a lost ship, and pickups at game over.
+  - **Readability:** enemy behaviour moved out of the scene into `foes.ts`; `echo.ts`, `pickups.ts` and `glyphs.ts` are new. An unused `GROUNDED` export was removed.
+  - **Architecture:** `StageScene` is 726 lines. M4's structure and boss should go in their own modules, not the scene.
+  - **Security:** the arena is behind `import.meta.env.DEV` and only reads `location.search`.
+  - **Performance:** a steady 60 fps headless in the busy arena (ledger).
+- **Next:** M4 (structure and Stage I).
+
+**M2 (2026-12-04):** committed as `a66a363` after two rounds of the user's play: facing sprites, the spectrum inside a pixel-edged floor and ceiling, a smaller grid. m2-test, 35 checks.
 
 **M1 (2026-12-04):** committed as `9c58eab`. The title, self-hosted fonts and the m1 test (9 checks). The chosen craft sprite is drawn nose-down, so `PLAYER_ANGLE = -90`. The m1 font check looks for each loaded face, because `document.fonts.check()` is true for a family that was never added.
 
@@ -84,6 +76,7 @@ Next: on the user's go-ahead, milestone 1.
 2. `git status` and `git config user.email` (must be the leeeeeroyj noreply address); `ls .git/hooks/pre-commit .git/hooks/pre-push`.
 3. Load only what the current milestone needs: its section below, the files it names, and the copy-map rows it uses.
 4. The concept sheet's script is the reference for the pilot, the fire table, the spring grid and pixel shatter. Read it instead of re-deriving them.
+5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1, 2, 3 (each starts its own dev server on its own port, beside any running one). The dev arena is `http://localhost:5173/?arena`.
 
 ---
 
@@ -683,6 +676,20 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
   - Web Audio scheduling on the context clock: https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/currentTime
   - Oscillator detune for the pad: https://developer.mozilla.org/en-US/docs/Web/API/OscillatorNode/detune
 - **2026-12-04: The spectrum reads a real `AnalyserNode`,** not v1's sine-driven bars. Its output is left unconnected, which MDN says works ("The node works even if the output is not connected"): https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode . `getByteFrequencyData` maps `minDecibels`–`maxDecibels` to 0–255: https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode/getByteFrequencyData . `fftSize` 8192 gives about 6 Hz bins, so the log-spaced low bars don't share bins.
+- **2026-12-04: The map doesn't pulse with the beat** (user, round 3). This replaces Stage I's drop idea "the waveform swings hard with the kick": the drop's wave is taller, but steady. The craft's wake in the grid is new.
+- **2026-12-04: M3 rules where the concept was silent:**
+  - The Echo always flies ahead when sent out, from either end. While out, it keeps firing while you charge, because it isn't your gun.
+  - Switching waveform keeps your level.
+  - A Voice taken with two already pays 500.
+  - The Sweeper's line can't be blocked by the Echo or wiped by the beam; only shots can.
+  - Mouse: the middle button sends the Echo (from v1), within "fire and charge only, no steering".
+- **2026-12-04: Readability review (3.4)**, every role at 1× and in grayscale:
+  - **Enemies:** seven different silhouettes (moth, mosquito, speaker, crab, manta at 2×, spider, capsule); none relies on hue.
+  - **Enemy shots against yours:** enemy shots are white shapes with a dark outline and a halo, and each part's shape is unique: ring, pointed needle, filled square, filled triangle, solid line. Yours are glow-only: blunt dash, open chevron, open box, strand, beam. Fixed in review: needles were blunt dashes like your notes.
+  - **States:** the warning is white fill (same as the hit flash, by design). The chosen facet is a solid outline against dotted ones; levels are filled pips; a resonant-ready charge is one solid white ring against three arcs.
+  - **Map:** the grid, spectrum and edge differ by lightness as well as hue.
+  - **For the user to judge:** a Stepper is white for four sixteenths of each bar (10–13), because its three throws come one after another; and the Voices (small orbs) are told from the Echo (a larger orb with a halo) by size.
+- Phaser 4.2.1 calls new in M3, checked in the installed `phaser.d.ts`: `Graphics.arc` (radians), `strokePoints`, `fillTriangle` and `setFlipX`.
 - **2026-12-04: The spectrum lives inside the floor and ceiling, and the terrain is drawn in whole pixels** (user, round 2). `TERRAIN.inset` went from 10 to 16 to give the bars room.
 - **2026-12-04: Enemy sprites turn to face the craft** (`FACING`), at the user's request after playing M2.
 - **2026-12-04: Entities live in screen coordinates.** Only the terrain's phase and the grid's offset use the scroll, as the concept sheet's mockup does. This replaces the planned `x - scroll` world model. Stage III's reversed scroll and Stage IV's long ship will add a world x where they need one.
@@ -720,6 +727,7 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
 | 2026-12-04 | M2 | Stage I scripted, fire held, 360 frames | 16.6 ms | 16.7 ms | headless Chrome, SwiftShader (m2-test) |
 | 2026-12-04 | M2, with the spectrum | the same | 16.6 ms | 16.8 ms | the same |
 | 2026-12-04 | M2, spectrum in the terrain, pixel edges | the same | 16.7 ms | 16.8 ms | the same |
+| 2026-12-04 | M3 | the arena, every part, fire held, 2 Voices, 360 frames | 16.6 ms | 16.7 ms | headless Chrome, SwiftShader (m3-test) |
 
 ## Open questions
 
@@ -747,3 +755,10 @@ None open. The review questions were answered on 2026-12-04 (Decisions).
   - **code-review-and-quality:** its mutation step confirmed the ladder and warning checks bite. Reading the diff found the split loop and the untyped `Object.assign`.
   - **debugging-and-error-recovery:** the one red check (the grid's calm baseline) was a test reset that left node velocities, not a grid fault; `SpringGrid.reset()` fixed it without loosening the threshold.
   - **context-engineering** prompted this Status entry; M1's was condensed now that it's committed.
+- **M3 (2026-12-04):**
+  - **incremental-implementation:** slices in the plan's order (round 3, band, Patch and Voices, charge and Echo, readability). The config and modules came first, so each slice typechecked before the next. The scene was rewritten in one pass rather than in dozens of edits, which made one bigger step than the skill likes; the m2 suite run straight after was the guard.
+  - **test-driven-development:** the hand-driven clock carried every part's check. Most checks were again written after the code. Mutation runs, not red-first tests, showed they bite.
+  - **source-driven-development:** M3's new Phaser calls were checked in the installed types; nothing surprising. It added little this milestone, because the risky APIs were settled in M2.
+  - **code-review-and-quality:** the grayscale review at 1× found the needle and note clash, which no test would have caught. The diff review found a dead export.
+  - **debugging-and-error-recovery:** two red checks were test faults (a check scoped to the wrong milestone, an angle that wrapped), and both were fixed openly without loosening them. The Vite lock failure in round 1 was traced to the player's own dev server.
+  - **context-engineering:** this Status entry; M2's was condensed to its commit.

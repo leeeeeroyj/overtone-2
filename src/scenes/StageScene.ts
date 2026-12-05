@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
 import { BeatClock } from '../beat';
 import {
-  CHIRP, DEPTH, ESHOT, FOES, GUN, HEIGHT, PLAY, PLAYER_ANGLE, RENDER_SCALE, SCROLL, TERRAIN, TOP, WIDTH,
-  type FoeKind,
+  CHARGE, CHIRP, COLORS, DEPTH, FOES, GUN, HEIGHT, MAP, PLAY, PLAYER_ANGLE, RENDER_SCALE, RESONANT_WINDOW, SCROLL, SWEEP,
+  TERRAIN, TOP, VOICE, WAKE, WAVES, WIDTH, type FoeKind, type Wave,
 } from '../config';
 import { Controls, type ControlState } from '../controls';
 import { Effects } from '../effects';
-import { chirpFlock, makeFoe, PART_OF, syncFoeImage, type Foe } from '../entities/foes';
-import { drawEnemyShots, drawPlayerShots, type EShot, type PShot } from '../entities/shots';
+import { Echo } from '../entities/echo';
+import { chirpFlock, fireFoe, ground, makeFoe, moveFoe, PART_OF, syncFoeImage, type Foe } from '../entities/foes';
+import { drawPickup, facetAt, makePickup, movePickup, touches, type Pickup } from '../entities/pickups';
+import { drawBeams, drawEnemyShots, drawPlayerShots, type Beam, type EShot, type PShot, type Sweep } from '../entities/shots';
 import { SpringGrid } from '../grid';
 import { loadHi, saveHi } from '../hi';
 import { Band, formStep } from '../music';
@@ -15,6 +17,7 @@ import { firesAt, warnsAt } from '../parts';
 import { Sfx } from '../sfx';
 import { bakeSprites } from '../sprites';
 import { STAGE_1, type Spawn } from '../stages/1';
+import { ARENA, ARENA_BARS } from '../stages/arena';
 import { sectionAt } from '../stages/form';
 import { restoreMute, Synth, toggleMute } from '../synth';
 import { Spectrum } from '../spectrum';
@@ -23,9 +26,8 @@ import { touchControls } from '../touch';
 import { fitCamera, REDUCED } from '../view';
 
 const clamp = Phaser.Math.Clamp;
-const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const TAU = Math.PI * 2;
 
-type EchoMode = 'front' | 'back' | 'loose';
 /** What a hit cost, top of the ladder first. */
 export type HitCost = 'voice' | 'level' | 'echo' | 'ship';
 
@@ -39,6 +41,10 @@ export interface HudState {
   sectionLen: number;
   beatInBar: number;
   over: boolean;
+  wave: Wave;
+  level: number;
+  voices: number;
+  arena: boolean;
 }
 
 /**
@@ -59,8 +65,9 @@ export class StageScene extends Phaser.Scene {
 
   // The run's state, set afresh in create (Phaser reuses the scene object each time it starts).
   craft!: { x: number; y: number; invuln: number };
-  echo!: { mode: EchoMode; x: number; y: number; blink: number };
+  echo!: Echo;
   voices!: number;
+  wave!: Wave;
   level!: number;
   score!: number;
   hi!: number;
@@ -68,14 +75,24 @@ export class StageScene extends Phaser.Scene {
   over!: boolean;
   foes!: Foe[];
   eshots!: EShot[];
+  sweeps!: Sweep[];
   pshots!: PShot[];
+  beams!: Beam[];
+  pickups!: Pickup[];
+  /** Seconds the charge has been held, and whether it's held. */
+  charge!: { t: number; held: boolean };
+  /** The last charge release, for the tests: its tier and whether it was resonant. */
+  lastRelease: { tier: number; resonant: boolean } | undefined;
   /** Every hit and what it cost (the tests read it). */
   hits!: HitCost[];
   /** Dev: false stops the spawn script (tests set up their own enemies). */
   scripted!: boolean;
+  /** Dev (`?arena`): the whole roster on a loop instead of Stage I's script. */
+  arena!: boolean;
 
   private lastStep!: number;
   private nextExtra!: number;
+  private nextDrop!: Pickup['kind'];
   private overAt = 0;
   private forms!: Map<number, { killed: number; broken: boolean }>;
   private formId!: number;
@@ -83,7 +100,11 @@ export class StageScene extends Phaser.Scene {
   private scroll!: number;
   private craftImg!: Phaser.GameObjects.Image;
   private echoImg!: Phaser.GameObjects.Image;
-  private gfx!: Record<'grid' | 'spectrum' | 'terrain' | 'edge' | 'pshots' | 'glow' | 'eshotGlow' | 'eshots', Phaser.GameObjects.Graphics>;
+  private voiceImgs!: Phaser.GameObjects.Image[];
+  private gfx!: Record<
+    'grid' | 'spectrum' | 'terrain' | 'edge' | 'pickups' | 'pshots' | 'beams' | 'glow' | 'charge' | 'eshotGlow' | 'eshots',
+    Phaser.GameObjects.Graphics
+  >;
 
   constructor() {
     super('stage');
@@ -95,8 +116,10 @@ export class StageScene extends Phaser.Scene {
     restoreMute(this);
     this.cameras.main.fadeIn(250);
     this.craft = { x: PLAY.startX, y: (TOP + HEIGHT) / 2, invuln: PLAY.respawn };
-    this.echo = { mode: 'front', x: 0, y: 0, blink: 0 };
+    this.echo = new Echo();
+    this.echo.attach('front', this.craft);
     this.voices = 0;
+    this.wave = 'saw';
     this.level = 1;
     this.score = 0;
     this.hi = loadHi();
@@ -104,11 +127,18 @@ export class StageScene extends Phaser.Scene {
     this.over = false;
     this.foes = [];
     this.eshots = [];
+    this.sweeps = [];
     this.pshots = [];
+    this.beams = [];
+    this.pickups = [];
+    this.charge = { t: 0, held: false };
+    this.lastRelease = undefined;
     this.hits = [];
     this.scripted = true;
+    this.arena = import.meta.env.DEV && new URLSearchParams(location.search).has('arena');
     this.lastStep = -1;
     this.nextExtra = PLAY.extraShip;
+    this.nextDrop = 'patch';
     this.forms = new Map();
     this.formId = 0;
     this.scroll = 0;
@@ -127,14 +157,17 @@ export class StageScene extends Phaser.Scene {
       return add ? x.setBlendMode(Phaser.BlendModes.ADD) : x;
     };
     this.gfx = {
-      grid: g(DEPTH.grid, true), spectrum: g(DEPTH.spectrum), terrain: g(DEPTH.terrain), edge: g(DEPTH.edge, true), pshots: g(DEPTH.pshots, true),
-      glow: g(DEPTH.craft - 1, true), eshotGlow: g(DEPTH.eshotGlow, true), eshots: g(DEPTH.eshots),
+      grid: g(DEPTH.grid, true), spectrum: g(DEPTH.spectrum), terrain: g(DEPTH.terrain), edge: g(DEPTH.edge, true),
+      pickups: g(DEPTH.pickups + 1), pshots: g(DEPTH.pshots, true), beams: g(DEPTH.pshots, true), glow: g(DEPTH.craft - 1, true),
+      charge: g(DEPTH.craft + 1), eshotGlow: g(DEPTH.eshotGlow, true), eshots: g(DEPTH.eshots),
     };
     this.craftImg = this.add.image(0, 0, 'player').setAngle(PLAYER_ANGLE).setDepth(DEPTH.craft);
     this.echoImg = this.add.image(0, 0, 'echo').setScale(0.625).setDepth(DEPTH.craft);
+    this.voiceImgs = [0, 1].map(() => this.add.image(0, 0, 'voice').setScale(VOICE.scale).setDepth(DEPTH.craft).setVisible(false));
     touchControls.show(true);
     this.scene.launch('hud');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.sfx.chargeStop();
       touchControls.show(false);
       this.scene.stop('hud');
     });
@@ -150,7 +183,7 @@ export class StageScene extends Phaser.Scene {
     const sec = sectionAt(STAGE_1.song.form, this.formBar(Math.max(0, bar)));
     return {
       score: this.score, hi: Math.max(this.hi, this.score), ships: this.ships, section: sec.name, sectionBar: sec.i, sectionLen: sec.len,
-      beatInBar: ((this.beat.beat % 4) + 4) % 4, over: this.over,
+      beatInBar: ((this.beat.beat % 4) + 4) % 4, over: this.over, wave: this.wave, level: this.level, voices: this.voices, arena: this.arena,
     };
   }
 
@@ -171,12 +204,16 @@ export class StageScene extends Phaser.Scene {
     while (this.lastStep < s16) this.onStep(++this.lastStep);
 
     this.scroll += SCROLL * dt;
-    this.terrain.update(dt, this.scroll, this.beat.time, this.beat.env);
+    this.terrain.update(dt, this.scroll, this.beat.time);
     this.flyCraft(inp, dt);
-    this.flyEcho(dt);
+    this.updateCharge(inp, dt);
+    this.flyEcho(inp, dt);
     this.updateFoes(dt);
+    this.updatePickups(dt);
     this.updatePlayerShots(dt);
+    this.updateBeams(dt);
     this.updateEnemyShots(dt);
+    this.updateSweeps();
     this.grid.update(dt, this.scroll);
     this.spectrum.update(dt);
     this.effects.update(dt);
@@ -185,95 +222,134 @@ export class StageScene extends Phaser.Scene {
 
   // ---- The clock ----
 
-  /** Everything timed: spawns, the section, enemy fire and warnings, and your guns. */
+  /** Everything timed: spawns, the section, enemy fire and warnings, the Sweepers' lines, and your guns. */
   onStep(step: number) {
     const bar = Math.floor(step / 16), i = step % 16;
     const fb = this.formBar(bar), sec = sectionAt(STAGE_1.song.form, fb);
     if (i === 0) {
-      if (this.scripted) for (const sp of STAGE_1.spawns[fb] ?? []) this.spawn(sp);
+      if (this.scripted) for (const sp of (this.arena ? ARENA[fb % ARENA_BARS] : STAGE_1.spawns[fb]) ?? []) this.spawn(sp);
       this.terrain.target = TERRAIN.amp[sec.name] ?? TERRAIN.amp.VERSE;
     }
-    if (i % 4 === 0) {
-      if (!REDUCED) for (const f of this.foes) if (f.kind === 'chirp') f.x -= CHIRP.beatHop;
-      if (sec.name === 'DROP' && !REDUCED) this.grid.impulse(rnd(60, WIDTH - 60), rnd(TOP + 30, HEIGHT - 30), 40, 70);
-    }
+    if (i % 4 === 0 && !REDUCED) for (const f of this.foes) if (f.kind === 'chirp') f.x -= CHIRP.beatHop;
     for (const f of this.foes) {
       const part = PART_OF[f.kind];
       if (!part) continue;
       const onScreen = f.x < WIDTH - 6 && f.x > 12 && f.age > this.beat.spb * 0.5;
-      if (onScreen && firesAt(part, i, bar)) this.enemyFire(f);
+      if (onScreen && firesAt(part, i, bar)) this.enemyFire(f, i, step);
       f.warn = onScreen && warnsAt(part, i, bar);
     }
-    // Your guns: a note every sixteenth, the Echo's waveform every eighth.
+    // A Sweeper's line goes solid after its dotted beat, and ends after the sweep.
+    for (const w of this.sweeps) {
+      const k = step - w.start;
+      if (k === SWEEP.dotted) this.sfx.sweeper((SWEEP.solid * this.beat.spb) / 4);
+      w.solid = k >= SWEEP.dotted;
+      if (k >= SWEEP.dotted + SWEEP.solid) w.dead = true;
+    }
+    this.sweeps = this.sweeps.filter((w) => !w.dead);
+    this.fireGuns(i);
+  }
+
+  /**
+   * Your guns: a note every sixteenth, and the Voices' every eighth, unless you're charging. The attached Echo fires
+   * the waveform every eighth; sent out, every quarter.
+   */
+  private fireGuns(i: number) {
     const inp = this.controlState;
-    if (inp?.fire) {
-      const c = this.craft;
+    if (!inp?.fire || this.over) return;
+    const c = this.craft, e = this.echo, charging = this.charge.held;
+    if (!charging) {
       this.pshots.push({ kind: 'note', x: c.x + 8, y: c.y, vx: GUN.note.speed, vy: 0, dmg: GUN.note.dmg });
       if (i % 2 === 0) {
         this.sfx.note();
-        const e = this.echo;
-        if (e.mode !== 'loose') this.echoFire(e.x, e.y, e.mode === 'back' ? -1 : 1);
+        for (const v of this.voicePlaces()) this.pshots.push({ kind: 'note', x: v.x + 5, y: v.y, vx: GUN.note.speed, vy: 0, dmg: GUN.note.dmg });
+        if (e.attached) this.echoFire(e.x, e.y, e.mode === 'back' ? -1 : 1);
       }
     }
+    if (e.away && i % 4 === 0) this.echoFire(e.x, e.y, 1);
   }
 
+  /** The Echo fires the waveform from where it is, `dir` 1 forwards or -1 back. */
   private echoFire(x: number, y: number, dir: number) {
-    const L = this.level, n = L >= 3 ? GUN.saw.nL3 : GUN.saw.n;
-    for (let k = 0; k < n; k++) {
-      const a = (k - (n - 1) / 2) * GUN.saw.spread;
-      this.pshots.push({ kind: 'saw', x, y, vx: Math.cos(a) * GUN.saw.speed * dir, vy: Math.sin(a) * GUN.saw.speed, dmg: GUN.saw.dmg[L >= 2 ? 1 : 0] });
+    const L = this.level - 1;
+    if (this.wave === 'saw') {
+      const w = WAVES.saw, n = w.n[L];
+      for (let k = 0; k < n; k++) {
+        const a = (k - (n - 1) / 2) * w.spread;
+        this.pshots.push({ kind: 'saw', x, y, vx: Math.cos(a) * w.speed * dir, vy: Math.sin(a) * w.speed, dmg: w.dmg[L] });
+      }
+    } else if (this.wave === 'square') {
+      const w = WAVES.square;
+      for (const a of w.angles[L]) {
+        for (const s of [-1, 1]) {
+          this.pshots.push({ kind: 'square', x, y, vx: Math.cos(a) * w.speed * dir, vy: s * Math.sin(a) * w.speed, dmg: w.dmg[L], bounces: w.bounces[L] });
+        }
+      }
+    } else {
+      const w = WAVES.sine;
+      for (const ph of [0, Math.PI]) this.pshots.push({ kind: 'sine', x, y, vx: w.speed * dir, vy: 0, dmg: w.dmg[L], y0: y, ph, amp: w.amp[L], dist: 0 });
     }
   }
 
-  private enemyFire(f: Foe) {
-    const c = this.craft, a = Math.atan2(c.y - f.y, c.x - f.x);
-    if (f.kind === 'thumper') {
-      this.eshots.push({ kind: 'ring', x: f.x, y: f.y, vx: Math.cos(a) * ESHOT.ring.speed, vy: Math.sin(a) * ESHOT.ring.speed, r: ESHOT.ring.r });
-      this.sfx.thumper();
-    }
+  private enemyFire(f: Foe, i: number, step: number) {
+    const { shots, sweep } = fireFoe(f, i, step, this);
+    this.eshots.push(...shots);
+    if (sweep) this.sweeps.push(sweep);
+    if (f.kind === 'thumper') this.sfx.thumper();
+    else if (f.kind === 'ticker') this.sfx.ticker();
+    else if (f.kind === 'clapper') this.sfx.clapper();
+    else if (f.kind === 'stepper') this.sfx.stepper(i - 12);
   }
 
   // ---- Spawning ----
 
   spawn(sp: Spawn) {
-    if (sp.kind === 'chirp') {
+    if (sp.kind === 'chirp' && 'y' in sp) {
       const id = ++this.formId;
       this.forms.set(id, { killed: 0, broken: false });
       this.foes.push(...chirpFlock(this, sp.y, id));
-    } else this.placeFoe('thumper', WIDTH + 12, sp.side);
+    } else if ('side' in sp) this.placeFoe(sp.kind, WIDTH + 12, sp.side);
+    else this.placeFoe(sp.kind, WIDTH + (sp.kind === 'sweeper' ? 24 : 12), undefined, sp.y);
   }
 
   /** One enemy at x (a floor or ceiling one sits on the terrain). */
   placeFoe(kind: FoeKind, x: number, side?: 'floor' | 'ceil', y = HEIGHT / 2) {
     const f = makeFoe(this, kind, x, y, side ? { side } : {});
-    this.groundFoe(f);
+    ground(f, this.terrain);
     this.foes.push(f);
     return f;
   }
 
-  private groundFoe(f: Foe) {
-    if (f.side === 'floor') f.y = this.terrain.floorY(f.x) - 7;
-    else if (f.side === 'ceil') f.y = this.terrain.ceilY(f.x) + 7;
-  }
-
-  /** Dev and tests: an empty field, no script, a fresh clock. */
+  /** Dev and tests: an empty field, no script, the charge let go, the Echo on the nose. */
   clearField() {
     for (const f of this.foes) f.img.destroy();
+    for (const p of this.pickups) p.img.destroy();
     this.foes = [];
     this.eshots = [];
+    this.sweeps = [];
     this.pshots = [];
+    this.beams = [];
+    this.pickups = [];
+    this.charge = { t: 0, held: false };
+    this.sfx.chargeStop();
+    this.echo.attach('front', this.craft);
     this.scripted = false;
     this.effects.clear();
     this.grid.reset();
   }
 
-  // ---- The craft and the Echo ----
+  // ---- The craft, the Voices and the Echo ----
 
   private flyCraft(inp: ControlState, dt: number) {
     const c = this.craft;
     c.invuln = Math.max(0, c.invuln - dt);
     c.x = clamp(c.x + inp.move.x * PLAY.speed * dt, PLAY.minX, PLAY.maxX);
     c.y = clamp(c.y + inp.move.y * PLAY.speed * dt, TOP + 4, HEIGHT - 4);
+    // The wake: flying bends the grid behind the craft, against its flight.
+    const m = Math.hypot(inp.move.x, inp.move.y);
+    if (m > 0.1 && !REDUCED) {
+      const ux = inp.move.x / m, uy = inp.move.y / m;
+      this.grid.push(c.x - ux * WAKE.behind, c.y - uy * WAKE.behind, -inp.move.x * WAKE.strength, -inp.move.y * WAKE.strength, WAKE.radius, dt);
+    }
     // The edges bounce you back and cost a hit.
     const ceil = this.terrain.ceilY(c.x), floor = this.terrain.floorY(c.x);
     if (c.y < ceil + 5) {
@@ -285,38 +361,81 @@ export class StageScene extends Phaser.Scene {
     }
   }
 
-  private flyEcho(dt: number) {
-    const e = this.echo, c = this.craft;
-    if (e.mode === 'front' || e.mode === 'back') {
-      e.x = c.x + (e.mode === 'front' ? 11 : -11);
-      e.y = c.y;
-      return;
+  /** Where the Voices fly: the first above the craft, the second below. */
+  voicePlaces() {
+    const c = this.craft;
+    return Array.from({ length: this.voices }, (_, k) => ({ x: c.x - 2, y: c.y + (k ? VOICE.offset : -VOICE.offset) }));
+  }
+
+  /** ECHO sends it out or calls it back; it hurts what it touches unless it's loose. */
+  private flyEcho(inp: ControlState, dt: number) {
+    const e = this.echo;
+    if (inp.echo && !this.over) {
+      const did = e.toggle();
+      if (did === 'out') this.sfx.echoOut();
+      else if (did === 'back') this.sfx.echoBack();
     }
-    // Loose: it drifts back and blinks until you touch it, then attaches to whichever end touched it.
-    e.x = Math.max(6, e.x - 12 * dt);
-    e.y += Math.sin(this.beat.time * 3) * 10 * dt;
-    e.blink += dt;
-    if (e.blink > PLAY.echoRegrab && Math.hypot(c.x - e.x, c.y - e.y) < 11) {
-      e.mode = e.x >= c.x ? 'front' : 'back';
+    if (e.update(dt, this.craft, this.beat.time) === 'caught') {
       this.sfx.pickup();
       this.effects.ring(e.x, e.y, 2, 40, 0.4);
     }
+    if (e.mode === 'loose') return;
+    for (const f of this.foes) if (Math.hypot(f.x - e.x, f.y - e.y) < FOES[f.kind].r + 5) this.damage(f, PLAY.echoDps * dt);
   }
 
-  /** A hit costs, in order: a Voice, a weapon level, the Echo (knocked loose), a ship. */
+  /** CHARGE held fills a tier per beat; let go, a beam. */
+  private updateCharge(inp: ControlState, dt: number) {
+    const ch = this.charge;
+    if (inp.charge) {
+      ch.held = true;
+      ch.t += dt;
+      this.sfx.chargeTo(this.tier(), this.beat.frac);
+    } else if (ch.held) this.release();
+  }
+
+  /** Charge tiers filled so far: one per beat held. */
+  tier() {
+    const beats = this.charge.t / this.beat.spb;
+    return CHARGE.tierAt.filter((t) => beats >= t).length;
+  }
+
+  /** Lets the charge go: a beam at tier 1+, resonant at tier 2+ inside the window round a beat. */
+  release() {
+    const c = this.craft, t = this.tier();
+    const resonant = t >= CHARGE.resonantTier && this.beat.onBeat(RESONANT_WINDOW);
+    if (t > 0) {
+      const k = resonant ? CHARGE.resonant : 1;
+      this.beams.push({ x0: c.x + 8, head: c.x + 8, tail: c.x + 8, y: c.y, w: CHARGE.width[t] * k, dmg: CHARGE.dmg[t] * k, tier: t, resonant, hit: new Set() });
+      if (resonant) {
+        this.effects.ring(c.x + 10, c.y, 4, 260, 0.5);
+        this.effects.ring(c.x + 10, c.y, 4, 160, 0.6);
+        this.effects.shake(1.5, 0.2);
+        this.effects.pop(c.x, c.y - 16, 'ON THE BEAT');
+        this.grid.impulse(c.x + 20, c.y, 120, 80);
+      }
+      this.sfx.beam(t, resonant);
+    }
+    this.lastRelease = { tier: t, resonant };
+    this.charge = { t: 0, held: false };
+    this.sfx.chargeStop();
+  }
+
+  /** A hit costs, in order: a Voice, a weapon level, the Echo (knocked loose, if it's attached), a ship. */
   hit() {
     const c = this.craft;
     if (c.invuln > 0 || this.over) return;
     this.grid.impulse(c.x, c.y, 60, 40);
     this.effects.shake(1.5, 0.2);
-    const cost: HitCost =
-      this.voices > 0 ? 'voice' : this.level > 1 ? 'level' : this.echo.mode !== 'loose' ? 'echo' : 'ship';
+    const cost: HitCost = this.voices > 0 ? 'voice' : this.level > 1 ? 'level' : this.echo.attached ? 'echo' : 'ship';
     this.hits.push(cost);
     if (cost !== 'ship') {
       if (cost === 'voice') this.voices--;
       else if (cost === 'level') this.level--;
       // Knocked loose, the Echo is flung ahead, out of reach until it has blinked a while.
-      else Object.assign(this.echo, { mode: 'loose', blink: 0, x: Math.min(WIDTH - 20, c.x + PLAY.echoKnock), y: clamp(c.y - 10, TOP + 20, HEIGHT - 20) });
+      else {
+        this.echo.knockLoose(c.x, c.y);
+        this.sfx.echoLoose();
+      }
       c.invuln = PLAY.invuln;
       this.effects.pop(c.x, c.y - 10, cost === 'voice' ? 'VOICE LOST' : cost === 'level' ? `LEVEL ${this.level}` : 'ECHO LOOSE');
       this.sfx.hit();
@@ -325,10 +444,12 @@ export class StageScene extends Phaser.Scene {
     // A ship: the craft shatters, and you're back on the spot with the Echo, blinking.
     this.sfx.death();
     this.effects.shake(3, 0.5);
-    this.effects.shatter('player', c.x, c.y, 1, false, PLAYER_ANGLE);
+    this.effects.shatter('player', c.x, c.y, { angle: PLAYER_ANGLE });
     this.effects.ring(c.x, c.y, 2, 110, 0.7);
     this.effects.ring(c.x, c.y, 8, 160, 0.9);
     this.grid.impulse(c.x, c.y, 220, 110);
+    this.charge = { t: 0, held: false };
+    this.sfx.chargeStop();
     this.ships--;
     if (this.ships < 0) {
       this.gameOver();
@@ -336,7 +457,7 @@ export class StageScene extends Phaser.Scene {
     }
     c.invuln = PLAY.respawn;
     this.level = 1;
-    Object.assign(this.echo, { mode: 'front', blink: 0 });
+    this.echo.attach('front', c);
   }
 
   private gameOver() {
@@ -347,29 +468,23 @@ export class StageScene extends Phaser.Scene {
     saveHi(this.score);
     this.craftImg.setVisible(false);
     this.echoImg.setVisible(false);
+    for (const v of this.voiceImgs) v.setVisible(false);
     this.gfx.glow.clear();
+    this.gfx.charge.clear();
   }
 
-  // ---- Enemies ----
+  // ---- Enemies and pickups ----
 
   private updateFoes(dt: number) {
-    const c = this.craft, e = this.echo;
+    const c = this.craft;
     for (const f of this.foes) {
       f.age += dt;
       f.hurt = Math.max(0, f.hurt - dt);
-      if (f.kind === 'chirp') {
-        f.x -= CHIRP.speed * dt;
-        f.y = f.y0 + CHIRP.wave * Math.sin(f.ph + f.age * CHIRP.rate);
-      } else {
-        f.x -= SCROLL * dt;
-        this.groundFoe(f);
-      }
-      const r = FOES[f.kind].r;
-      if (Math.hypot(f.x - c.x, f.y - c.y) < r + 3) {
+      moveFoe(f, dt, this);
+      if (Math.hypot(f.x - c.x, f.y - c.y) < FOES[f.kind].r + 3) {
         this.hit();
         this.damage(f, PLAY.ramDamage);
       }
-      if (e.mode !== 'loose' && Math.hypot(f.x - e.x, f.y - e.y) < r + 5) this.damage(f, PLAY.echoDps * dt);
       if (f.x < -30) {
         f.dead = true;
         if (f.form) this.forms.get(f.form)!.broken = true;
@@ -381,23 +496,28 @@ export class StageScene extends Phaser.Scene {
     });
   }
 
-  damage(f: Foe, d: number) {
+  damage(f: Foe, d: number, resonant = false) {
     if (f.dead) return;
     f.hp -= d;
     f.hurt = 0.06;
-    if (f.hp <= 0) this.kill(f);
+    if (f.hp <= 0) this.kill(f, resonant);
   }
 
-  private kill(f: Foe) {
+  private kill(f: Foe, resonant: boolean) {
     f.dead = true;
-    const pts = FOES[f.kind].pts;
+    const big = f.kind === 'sweeper';
+    const pts = FOES[f.kind].pts * (resonant ? 2 : 1);
     this.addScore(pts);
-    this.effects.pop(f.x, f.y - 8, String(pts));
-    this.effects.shatter(f.kind, f.x, f.y, FOES[f.kind].sc, f.img.flipY, f.img.angle);
-    this.effects.ring(f.x, f.y, 2, 40, 0.35);
-    this.grid.impulse(f.x, f.y, 70, 50);
-    this.effects.shake(0.8, 0.12);
-    this.sfx.kill();
+    this.effects.pop(f.x, f.y - 8, resonant ? `RESONANT ${pts}` : String(pts));
+    this.effects.shatter(f.kind, f.x, f.y, { scale: FOES[f.kind].sc, flipX: f.img.flipX, flipY: f.img.flipY, angle: f.img.angle });
+    this.effects.ring(f.x, f.y, 2, big ? 90 : 40, big ? 0.6 : 0.35);
+    this.grid.impulse(f.x, f.y, big ? 160 : 70, big ? 90 : 50);
+    this.effects.shake(big ? 2 : 0.8, big ? 0.3 : 0.12);
+    this.sfx.kill(big);
+    if (f.kind === 'carrier') {
+      this.pickups.push(makePickup(this, this.nextDrop, f.x, clamp(f.y, TOP + 30, HEIGHT - 30)));
+      this.nextDrop = this.nextDrop === 'patch' ? 'voice' : 'patch';
+    }
     if (f.form) {
       const fm = this.forms.get(f.form)!;
       if (++fm.killed === PLAY.chordSize && !fm.broken) {
@@ -418,6 +538,40 @@ export class StageScene extends Phaser.Scene {
     }
   }
 
+  /** Pickups drift with the world until you fly into one. */
+  private updatePickups(dt: number) {
+    const c = this.craft;
+    for (const p of this.pickups) {
+      movePickup(p, dt);
+      if (touches(p, c.x, c.y)) this.take(p);
+      if (p.x < -14) p.dead = true;
+    }
+    this.pickups = this.pickups.filter((p) => {
+      if (p.dead) p.img.destroy();
+      return !p.dead;
+    });
+  }
+
+  /** A Patch's facet level with the craft: your own waveform levels up, another switches to it. A Voice joins you. */
+  take(p: Pickup) {
+    const c = this.craft;
+    p.dead = true;
+    this.sfx.pickup();
+    this.effects.ring(p.x, p.y, 2, 40, 0.4);
+    if (p.kind === 'patch') {
+      const w = facetAt(p, c.y);
+      if (w === this.wave) this.level = Math.min(3, this.level + 1);
+      else this.wave = w;
+      this.effects.pop(c.x, c.y - 12, `${w.toUpperCase()} L${this.level}`);
+    } else if (this.voices < VOICE.max) {
+      this.voices++;
+      this.effects.pop(c.x, c.y - 12, 'VOICE');
+    } else {
+      this.addScore(VOICE.fullBonus);
+      this.effects.pop(c.x, c.y - 12, String(VOICE.fullBonus));
+    }
+  }
+
   // ---- Shots ----
 
   private outside(x: number, y: number) {
@@ -427,8 +581,24 @@ export class StageScene extends Phaser.Scene {
   private updatePlayerShots(dt: number) {
     for (const s of this.pshots) {
       s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      if (this.outside(s.x, s.y)) s.dead = true;
+      if (s.kind === 'sine') {
+        // Strands wind about their line and pass through the terrain.
+        s.dist! += Math.abs(s.vx) * dt;
+        s.y = s.y0! + s.amp! * Math.sin(s.ph! + s.dist! * 0.09);
+        if (s.x < -10 || s.x > WIDTH + 10) s.dead = true;
+      } else {
+        s.y += s.vy * dt;
+        if (s.kind === 'square' && s.bounces! > 0) {
+          // Pulses bounce off the floor and ceiling.
+          const ceil = this.terrain.ceilY(s.x), floor = this.terrain.floorY(s.x);
+          if (s.y < ceil + 1 || s.y > floor - 1) {
+            s.vy = -s.vy;
+            s.y = clamp(s.y, ceil + 1, floor - 1);
+            s.bounces!--;
+          }
+        }
+        if (this.outside(s.x, s.y)) s.dead = true;
+      }
       if (s.dead) continue;
       for (const f of this.foes) {
         if (!f.dead && Math.hypot(f.x - s.x, f.y - s.y) < FOES[f.kind].r + 2) {
@@ -442,14 +612,38 @@ export class StageScene extends Phaser.Scene {
     this.pshots = this.pshots.filter((s) => !s.dead);
   }
 
-  /** Enemy shots: the attached Echo blocks them; otherwise they hit you. */
+  /** Beams sweep out, piercing every enemy once and wiping enemy shots in their path. */
+  private updateBeams(dt: number) {
+    for (const b of this.beams) {
+      b.head += CHARGE.speed * dt;
+      b.tail = Math.max(b.x0, b.head - CHARGE.length);
+      const inside = (x: number, y: number, r: number) => x > b.tail - r && x < b.head + r && Math.abs(y - b.y) < b.w / 2 + r;
+      for (const f of this.foes) {
+        if (f.dead || b.hit.has(f) || !inside(f.x, f.y, FOES[f.kind].r)) continue;
+        b.hit.add(f);
+        this.damage(f, b.dmg, b.resonant);
+      }
+      for (const s of this.eshots) {
+        if (!s.dead && inside(s.x, s.y, s.r)) {
+          s.dead = true;
+          this.effects.ring(s.x, s.y, 1, 25, 0.2);
+        }
+      }
+    }
+    this.beams = this.beams.filter((b) => b.tail < WIDTH + 10);
+  }
+
+  /** Enemy shots: the Echo (unless loose) and the Voices block them; otherwise they hit you. */
   private updateEnemyShots(dt: number) {
-    const c = this.craft, e = this.echo;
+    const c = this.craft, e = this.echo, voices = this.voicePlaces();
     for (const s of this.eshots) {
+      if (s.dead) continue;
+      if (s.g) s.vy += s.g * dt;
       s.x += s.vx * dt;
       s.y += s.vy * dt;
+      const blocked = (e.mode !== 'loose' && Math.hypot(s.x - e.x, s.y - e.y) < s.r + PLAY.echoR) || voices.some((v) => Math.hypot(s.x - v.x, s.y - v.y) < s.r + VOICE.r);
       if (this.outside(s.x, s.y)) s.dead = true;
-      else if (e.mode !== 'loose' && Math.hypot(s.x - e.x, s.y - e.y) < s.r + PLAY.echoR) {
+      else if (blocked) {
         s.dead = true;
         this.effects.ring(s.x, s.y, 1, 25, 0.2);
       } else if (Math.hypot(s.x - c.x, s.y - c.y) < s.r + PLAY.craftR) {
@@ -460,30 +654,73 @@ export class StageScene extends Phaser.Scene {
     this.eshots = this.eshots.filter((s) => !s.dead);
   }
 
+  /** A Sweeper's line turns through its arc while solid, and hits what it crosses. */
+  private updateSweeps() {
+    const c = this.craft, now = (this.beat.time / this.beat.spb) * 4;
+    for (const w of this.sweeps) {
+      if (w.foe.dead) w.dead = true;
+      const u = clamp((now - w.start - SWEEP.dotted) / SWEEP.solid, 0, 1);
+      w.angle = w.a0 + (w.a1 - w.a0) * u;
+      if (!w.solid || w.dead) continue;
+      // The craft's distance from the line segment.
+      const dx = Math.cos(w.angle), dy = Math.sin(w.angle), px = c.x - w.foe.x, py = c.y - w.foe.y;
+      const along = clamp(px * dx + py * dy, 0, SWEEP.length);
+      if (Math.hypot(px - along * dx, py - along * dy) < SWEEP.r + PLAY.craftR) this.hit();
+    }
+    this.sweeps = this.sweeps.filter((w) => !w.dead);
+  }
+
   // ---- Drawing ----
 
-  private draw() {
+  draw() {
     const { gfx, beat } = this;
     const env = REDUCED ? 0 : beat.env;
     const sec = this.hud().section;
     gfx.grid.clear();
-    const base = sec === 'DROP' ? 0.2 : sec === 'BUILD' ? 0.16 : 0.11;
-    this.grid.draw(gfx.grid, 0x46aaff, base + env * (sec === 'DROP' ? 0.22 : 0.1));
-    this.spectrum.draw(gfx.spectrum, this.terrain, 0x46aaff);
+    this.grid.draw(gfx.grid, MAP.grid, sec === 'DROP' ? 0.3 : sec === 'BUILD' ? 0.25 : 0.2);
+    this.spectrum.draw(gfx.spectrum, this.terrain);
     gfx.terrain.clear();
     gfx.edge.clear();
     this.terrain.draw(gfx.terrain, gfx.edge);
     for (const f of this.foes) syncFoeImage(f);
+    gfx.pickups.clear();
+    for (const p of this.pickups) drawPickup(p, gfx.pickups, this.craft.y);
     drawPlayerShots(this.pshots, gfx.pshots);
-    drawEnemyShots(this.eshots, gfx.eshotGlow, gfx.eshots, env * 0.8);
+    gfx.beams.clear();
+    drawBeams(this.beams, gfx.beams, beat.time);
+    drawEnemyShots(this.eshots, this.sweeps, gfx.eshotGlow, gfx.eshots, env * 0.8);
 
     const c = this.craft, e = this.echo;
     const blink = c.invuln > 0 && Math.floor(c.invuln * 10) % 2 === 0;
     this.craftImg.setPosition(Math.round(c.x), Math.round(c.y)).setVisible(!this.over && !blink);
+    this.voicePlaces().forEach((v, k) => this.voiceImgs[k].setPosition(Math.round(v.x), Math.round(v.y)).setVisible(!this.over && !blink));
+    for (let k = this.voices; k < this.voiceImgs.length; k++) this.voiceImgs[k].setVisible(false);
     const echoShown = !this.over && !(e.mode === 'loose' && Math.floor(e.blink * 6) % 2);
     this.echoImg.setPosition(Math.round(e.x), Math.round(e.y)).setVisible(echoShown);
     gfx.glow.clear();
     // A soft glow: rings of light that fade outwards, swelling on the beat.
     if (echoShown) for (const [r, a] of [[8, 0.06], [6, 0.08], [4, 0.12]]) gfx.glow.fillStyle(0xfff0c8, a + env * 0.08).fillCircle(e.x, e.y, r + env * 2);
+    this.drawCharge();
+  }
+
+  /**
+   * The charge: three arcs round the craft that fill, one per beat held, and a ring closing in on the next beat. When
+   * a release would resonate, one solid white ring instead (shape and brightness, not colour).
+   */
+  private drawCharge() {
+    const g = this.gfx.charge.clear(), c = this.craft;
+    if (!this.charge.held || this.over) return;
+    const t = this.tier();
+    if (t >= CHARGE.resonantTier && this.beat.onBeat(RESONANT_WINDOW)) {
+      g.lineStyle(2, 0xffffff, 1).strokeCircle(c.x, c.y, 12);
+      return;
+    }
+    for (let k = 0; k < 3; k++) {
+      const a0 = -Math.PI / 2 + k * (TAU / 3) + 0.15;
+      if (k < t) g.lineStyle(1.6, COLORS.ink, 1);
+      else g.lineStyle(0.6, COLORS.dim, 0.4);
+      g.beginPath().arc(c.x, c.y, 12, a0, a0 + TAU / 3 - 0.3).strokePath();
+    }
+    if (t < 3) g.lineStyle(0.5, COLORS.ink, 0.5).strokeCircle(c.x, c.y, 12 + 6 * (1 - this.beat.frac));
   }
 }

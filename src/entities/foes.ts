@@ -1,17 +1,19 @@
 import Phaser from 'phaser';
-import { CHIRP, DEPTH, FACING, FOES, WIDTH, type FoeKind } from '../config';
+import { CHIRP, DEPTH, ESHOT, FACING, FOES, MOVE, SCROLL, SWEEP, WIDTH, type FoeKind } from '../config';
 import type { Part } from '../parts';
 import { rim } from '../sprites';
+import type { Terrain } from '../terrain';
+import type { EShot, Sweep } from './shots';
 
 /** Which part each firing enemy plays. */
-export const PART_OF: Partial<Record<FoeKind, Part>> = { thumper: 'kick' };
+export const PART_OF: Partial<Record<FoeKind, Part>> = { thumper: 'kick', ticker: 'hat', clapper: 'snare', sweeper: 'bass', stepper: 'arp' };
 
 export interface Foe {
   kind: FoeKind;
   hp: number;
   x: number;
   y: number;
-  /** Chirps: the centre line they weave about, and their phase. */
+  /** Chirps: the centre line they weave about, and their phase. Others: the height they were placed at. */
   y0: number;
   ph: number;
   age: number;
@@ -19,7 +21,7 @@ export interface Foe {
   hurt: number;
   /** White for the half-beat before it fires. */
   warn: boolean;
-  /** Thumpers sit on the floor or hang from the ceiling. */
+  /** Thumpers and Steppers sit on the floor or hang from the ceiling. */
   side?: 'floor' | 'ceil';
   /** Chirps: the formation they belong to. */
   form?: number;
@@ -27,16 +29,106 @@ export interface Foe {
   dead?: boolean;
 }
 
+/** What an enemy needs to know to move and aim. */
+export interface Field {
+  craft: { x: number; y: number };
+  terrain: Terrain;
+}
+
 export function makeFoe(scene: Phaser.Scene, kind: FoeKind, x: number, y: number, extra: Partial<Foe> = {}): Foe {
   const face = FACING[kind] ?? {};
   const img = scene.add.image(x, y, rim(kind)).setDepth(DEPTH.foes).setScale(FOES[kind].sc).setAngle(face.angle ?? 0);
-  img.setFlipY(!!face.flipY !== (extra.side === 'ceil'));
+  // Hanging from the ceiling mirrors it top to bottom on screen: a quarter-turned sprite flips across its own x.
+  const ceil = extra.side === 'ceil', turned = Math.abs(face.angle ?? 0) === 90;
+  img.setFlipY(!!face.flipY !== (ceil && !turned)).setFlipX(ceil && turned);
   return { kind, hp: FOES[kind].hp, x, y, y0: y, ph: 0, age: 0, hurt: 0, warn: false, img, ...extra };
 }
 
 /** A flock of Chirps, in a line from just off the right edge. */
 export function chirpFlock(scene: Phaser.Scene, y: number, form: number): Foe[] {
   return Array.from({ length: 5 }, (_, n) => makeFoe(scene, 'chirp', WIDTH + 12 + n * CHIRP.gap, y, { ph: n * 0.7, form }));
+}
+
+/** Sets a floor or ceiling enemy on the terrain. */
+export function ground(f: Foe, terrain: Terrain) {
+  if (f.side === 'floor') f.y = terrain.floorY(f.x) - 7;
+  else if (f.side === 'ceil') f.y = terrain.ceilY(f.x) + 7;
+}
+
+/** Each kind's flight. */
+export function moveFoe(f: Foe, dt: number, field: Field) {
+  const c = field.craft;
+  switch (f.kind) {
+    case 'chirp':
+      f.x -= CHIRP.speed * dt;
+      f.y = f.y0 + CHIRP.wave * Math.sin(f.ph + f.age * CHIRP.rate);
+      return;
+    case 'ticker': {
+      // Drifts towards your height, with a mosquito's wobble.
+      const m = MOVE.ticker;
+      f.x -= m.speed * dt;
+      f.y0 += Phaser.Math.Clamp(c.y - f.y0, -m.track * dt, m.track * dt);
+      f.y = f.y0 + m.wobble * Math.sin(f.age * 7);
+      return;
+    }
+    case 'clapper':
+      f.x -= MOVE.clapper.speed * dt;
+      f.y = f.y0 + MOVE.clapper.bob * Math.sin(f.age * 1.6);
+      return;
+    case 'sweeper': {
+      // Glides in, holds its place, then leaves.
+      const m = MOVE.sweeper;
+      if (f.age > m.hold) f.x -= m.leave * dt;
+      else if (f.x > m.holdX) f.x = Math.max(m.holdX, f.x - m.enter * dt);
+      f.y = f.y0 + 6 * Math.sin(f.age * 0.8);
+      return;
+    }
+    case 'stepper':
+      f.x -= (SCROLL + MOVE.stepper.walk) * dt;
+      ground(f, field.terrain);
+      return;
+    case 'carrier':
+      f.x -= MOVE.carrier.speed * dt;
+      f.y = f.y0 + MOVE.carrier.bob * Math.sin(f.age * 1.2);
+      return;
+    default:
+      f.x -= SCROLL * dt;
+      ground(f, field.terrain);
+  }
+}
+
+/**
+ * An enemy's shot for its part, at step `step` of the bar (`abs`, the absolute sixteenth, dates a sweep): every
+ * shot aimed where the craft is now.
+ */
+export function fireFoe(f: Foe, step: number, abs: number, field: Field): { shots: EShot[]; sweep?: Sweep } {
+  const c = field.craft, a = Math.atan2(c.y - f.y, c.x - f.x);
+  const vel = (ang: number, v: number) => ({ vx: Math.cos(ang) * v, vy: Math.sin(ang) * v });
+  switch (f.kind) {
+    case 'thumper':
+      return { shots: [{ kind: 'ring', x: f.x, y: f.y, ...vel(a, ESHOT.ring.speed), r: ESHOT.ring.r }] };
+    case 'ticker': {
+      const { n, gap, speed, r } = ESHOT.needle;
+      // In a line along the aim: the first leads, the others follow `gap` px behind each other.
+      return { shots: Array.from({ length: n }, (_, k) => ({ kind: 'needle' as const, x: f.x - Math.cos(a) * gap * k, y: f.y - Math.sin(a) * gap * k, ...vel(a, speed), r })) };
+    }
+    case 'clapper':
+      return { shots: ESHOT.square.fan.map((d) => ({ kind: 'square' as const, x: f.x, y: f.y, ...vel(a + d, ESHOT.square.speed), r: ESHOT.square.r })) };
+    case 'stepper': {
+      // Thrown to land on the craft: the three of a bar take a little longer each, so they spread.
+      const { flight, gravity, r } = ESHOT.tri;
+      const T = flight * (1 + (step - 12) * 0.12), g = f.side === 'ceil' ? -gravity : gravity;
+      const vx = (c.x - f.x) / T, vy = (c.y - f.y - 0.5 * g * T * T) / T;
+      return { shots: [{ kind: 'tri', x: f.x, y: f.y, vx, vy, g, r }] };
+    }
+    case 'sweeper': {
+      // Turns through `arc` across where the craft is now, alternating direction.
+      const dir = Math.floor(abs / 32) % 2 ? 1 : -1;
+      return { shots: [], sweep: { foe: f, start: abs, a0: a - (dir * SWEEP.arc) / 2, a1: a + (dir * SWEEP.arc) / 2, angle: a - (dir * SWEEP.arc) / 2, solid: false } };
+    }
+    default:
+      return { shots: [] };
+  }
 }
 
 /** White while warning or just hit (a fill tint keeps the sprite's shape). */

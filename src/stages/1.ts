@@ -1,8 +1,11 @@
 import type { FoeKind } from '../config';
 import { SONG_1 } from '../songs/1';
 
-/** A spawn: a flock of Chirps at height y, or a floor or ceiling Thumper. */
-export type Spawn = { kind: Extract<FoeKind, 'chirp'>; y: number } | { kind: Extract<FoeKind, 'thumper'>; side: 'floor' | 'ceil' };
+/**
+ * A spawn: a flock of Chirps or any other enemy at height y, or a floor or ceiling one (Thumpers, Steppers) on its
+ * side. Each comes in from just off the right edge.
+ */
+export type Spawn = { kind: FoeKind; y: number } | { kind: Extract<FoeKind, 'thumper' | 'stepper'>; side: 'floor' | 'ceil' };
 
 const chirp = (y: number): Spawn => ({ kind: 'chirp', y });
 const floor: Spawn = { kind: 'thumper', side: 'floor' };
