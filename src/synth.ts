@@ -9,6 +9,13 @@ export const noteHz = (deg: number, base = 220, scale: readonly number[] = PENTA
   base * 2 ** ((scale[mod(deg, scale.length)] + 12 * Math.floor(deg / scale.length)) / 12);
 
 const MUTE_STORAGE = 'overtone-2-muted';
+/**
+ * Whether the sound is off. Kept here because Phaser's `sound.mute` reads the mute node's gain, which only changes
+ * when the audio thread next renders (never while the context is suspended), so reading it straight after setting it
+ * gives the old value.
+ */
+let muted = false;
+export const isMuted = () => muted;
 let noise: AudioBuffer | undefined;
 /**
  * One limiter per audio context, shared by every scene's synth, so a busy moment can't clip; and an analyser on its
@@ -41,7 +48,7 @@ export class Synth {
   /** Everything the synth plays, as frequencies (its output is left unconnected). */
   readonly analyser: AnalyserNode | undefined;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene) {
     const sound = scene.sound;
     if (sound instanceof Phaser.Sound.WebAudioSoundManager) {
       this.ctx = sound.context;
@@ -73,7 +80,7 @@ export class Synth {
 
   /** Running and not muted: sounds will be heard. */
   get live() {
-    return this.running && !this.scene.sound.mute;
+    return this.running && !muted;
   }
 
   /** The audio clock, s. */
@@ -174,16 +181,18 @@ export class Synth {
 /** Sound starts on unless it was switched off last visit. */
 export function restoreMute(scene: Phaser.Scene) {
   try {
-    scene.sound.mute = localStorage.getItem(MUTE_STORAGE) === '1';
+    muted = localStorage.getItem(MUTE_STORAGE) === '1';
   } catch {
-    // Storage blocked: sound stays on.
+    // Storage blocked: sound stays as it is.
   }
+  scene.sound.mute = muted;
 }
 
 export function toggleMute(scene: Phaser.Scene) {
-  scene.sound.mute = !scene.sound.mute;
+  muted = !muted;
+  scene.sound.mute = muted;
   try {
-    localStorage.setItem(MUTE_STORAGE, scene.sound.mute ? '1' : '0');
+    localStorage.setItem(MUTE_STORAGE, muted ? '1' : '0');
   } catch {
     // Storage blocked: the setting lasts for this visit only.
   }

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { COLORS, HEIGHT, HUD_SCALE, TEXT, TOP, WIDTH } from '../config';
 import type { Device } from '../controls';
-import { glyph } from '../glyphs';
+import { glyph, speaker } from '../glyphs';
+import { toggleMute } from '../synth';
 import { label } from '../text';
 import { fitCamera } from '../view';
 import type { StageScene } from './StageScene';
@@ -33,8 +34,8 @@ const OVER_HINTS: Record<Device, string> = {
 };
 
 /**
- * The top bar (score, high score, waveform and level, song section, beat lamp, ships, II), the section banner, the
- * boss bar, and the pause, game-over and stage-clear panels, drawn from the stage's `hud()` each frame.
+ * The top bar (score, high score, waveform and level, Voices, song section, beat lamp, ships, speaker, II), the section
+ * banner and its hint, the boss bar, and the pause, game-over and stage-clear panels, drawn from the stage's `hud()` each frame.
  */
 export class HudScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
@@ -43,6 +44,8 @@ export class HudScene extends Phaser.Scene {
   private hi!: Phaser.GameObjects.Text;
   private section!: Phaser.GameObjects.Text;
   private banner!: Phaser.GameObjects.Text;
+  hint!: Phaser.GameObjects.Text;
+  private hintT = 0;
   private arena!: Phaser.GameObjects.Text;
   private pauseTap!: Phaser.GameObjects.Zone;
   private pauseParts!: Phaser.GameObjects.GameObject[];
@@ -80,12 +83,15 @@ export class HudScene extends Phaser.Scene {
     this.section = t(W / 2 - 26, 9, '', 11, TEXT.ink, 'right');
     this.arena = t(W / 2 + 60, 9, 'ARENA', 11, TEXT.dim);
     this.banner = t(W / 2, H / 2 - 30, '', 28, TEXT.ink, 'center', true).setAlpha(0);
+    this.hint = t(W / 2, H / 2 + 10, '', 12, TEXT.ink, 'center').setAlpha(0);
     this.bossName = t(W / 2 - 150, H - 17, '', 10, TEXT.ink, 'right');
     this.bossState = t(W / 2 + 154, H - 17, '', 10, TEXT.ink);
     this.clearTitle = t(W / 2, H / 2 - 50, '', 26, TEXT.ink, 'center', true).setDepth(6);
     this.clearLines = t(W / 2, H / 2 + 4, '', 13, TEXT.ink, 'center').setDepth(6).setLineSpacing(8);
     // The II icon pauses.
     this.pauseTap = this.add.zone(W - 22, BAR / 2, 30, BAR).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.stage().setPaused(true));
+    // The speaker toggles the sound.
+    this.add.zone(W - 46, BAR / 2, 22, BAR).setInteractive({ useHandCursor: true }).on('pointerdown', () => toggleMute(this.stage()));
     this.buildPause();
     this.buildOver();
     this.lastSection = '';
@@ -149,9 +155,14 @@ export class HudScene extends Phaser.Scene {
       this.lastSection = s.section;
       this.banner.setText(s.section);
       this.bannerT = 1.6;
+      this.hint.setText(s.hint);
+      this.hintT = s.hint ? 3.5 : 0;
     }
     this.bannerT = Math.max(0, this.bannerT - deltaMs / 1000);
-    this.banner.setAlpha(s.paused || s.over || s.clear ? 0 : Math.min(1, this.bannerT * 2) * 0.9);
+    this.hintT = Math.max(0, this.hintT - deltaMs / 1000);
+    const hide = s.paused || s.over || !!s.clear;
+    this.banner.setAlpha(hide ? 0 : Math.min(1, this.bannerT * 2) * 0.9);
+    this.hint.setAlpha(hide ? 0 : Math.min(1, this.hintT * 2) * 0.9);
 
     const g = this.g.clear();
     g.fillStyle(0x06070c, 1).fillRect(0, 0, W, BAR);
@@ -168,6 +179,12 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(1, COLORS.ink, 1).strokeRect(218 + k * 9, 12, 6, 8);
       if (k < s.level) g.fillStyle(COLORS.ink, 1).fillRect(218 + k * 9, 12, 6, 8);
     }
+    // The Voices: two rings, filled for each you have (fill, not colour).
+    for (let k = 0; k < 2; k++) {
+      g.lineStyle(1, COLORS.ink, 1).strokeCircle(258 + k * 11, 16, 3.5);
+      if (k < s.voices) g.fillStyle(COLORS.ink, 1).fillCircle(258 + k * 11, 16, 3.5);
+    }
+    speaker(g, W - 46, 16, s.muted, COLORS.ink, 1.4);
     this.arena.setVisible(s.arena);
     // Ships: small arrowheads.
     for (let k = 0; k < Math.min(s.ships, 6); k++) {

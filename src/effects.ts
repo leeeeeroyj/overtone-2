@@ -14,7 +14,8 @@ interface Popup { text: Phaser.GameObjects.Text; life: number }
 
 /**
  * Kills shatter into the sprite's own pixels, with streaks and a shockwave ring; score popups float up; the screen
- * shakes. Drawn additively, under the enemy shots. Under reduced motion: no shake and a third of the particles.
+ * shakes or flashes. Drawn additively, under the enemy shots. Under reduced motion: no shake or flash, and a third of the
+ * particles and streaks.
  */
 export class Effects {
   readonly particles: Particle[] = [];
@@ -56,6 +57,11 @@ export class Effects {
   /** Shakes the camera by `px` design pixels for `secs`. */
   shake(px: number, secs: number) {
     if (!REDUCED) this.scene.cameras.main.shake(secs * 1000, px / WIDTH);
+  }
+
+  /** A soft white flash over the screen for `secs` (none under reduced motion). */
+  flash(secs: number) {
+    if (!REDUCED) this.scene.cameras.main.flash(secs * 1000, 150, 150, 165);
   }
 
   update(dt: number) {

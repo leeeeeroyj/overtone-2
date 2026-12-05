@@ -15,6 +15,7 @@ export const STAGE_3: Stage = {
   song: SONG_3,
   look: LOOK,
   boss: 'THE REPEATER',
+  hints: { DROP: 'WHAT GOT PAST COMES BACK · CATCH THE ECHO BEHIND YOU', BOSS: 'EVERY ATTACK COMES TWICE' },
   reverse: (sec) => sec.name === 'DROP',
   spawns: {
     0: [chirp(90)], 2: [chirp(150)],

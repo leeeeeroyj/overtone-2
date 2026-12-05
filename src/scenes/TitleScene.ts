@@ -1,13 +1,21 @@
 import Phaser from 'phaser';
-import { BPM, COLORS, FACING, PLAYER_ANGLE, RENDER_SCALE, SPRITES, TEXT, WIDTH } from '../config';
+import { BeatClock } from '../beat';
+import { COLORS, FACING, PLAYER_ANGLE, RENDER_SCALE, SPRITES, TEXT, WIDTH } from '../config';
 import { Controls } from '../controls';
+import { speaker } from '../glyphs';
 import { loadHi } from '../hi';
+import { Band } from '../music';
 import { loadReached, newRun } from '../run';
+import { TITLE_SONG } from '../songs/title';
 import { STAGES } from '../stages';
+import { isMuted, restoreMute, Synth, toggleMute } from '../synth';
 import { label } from '../text';
-import { fitCamera } from '../view';
+import { fitCamera, REDUCED } from '../view';
 
-/** Every stage's numeral, for the select row (stages not built yet show but can't be picked). */
+/** Where the speaker icon sits (top left), and the box that toggles it. */
+const SPEAKER = { x: 12, y: 8, w: 18, h: 14 };
+
+/** Every stage's numeral, for the select row (stages not reached yet show but can't be picked). */
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V'];
 
 /** The band, in the order the title lines them up. */
@@ -16,7 +24,6 @@ const LINEUP = ['chirp', 'ticker', 'thumper', 'clapper', 'sweeper', 'stepper', '
 export class TitleScene extends Phaser.Scene {
   private craft!: Phaser.GameObjects.Image;
   private band: Phaser.GameObjects.Image[] = [];
-  private time0 = 0;
   private controls!: Controls;
   private prompt!: Phaser.GameObjects.Text;
   private select!: Phaser.GameObjects.Graphics;
@@ -25,6 +32,11 @@ export class TitleScene extends Phaser.Scene {
   /** The stage to start, and the furthest that can be picked (reached and built). */
   private pick = 0;
   private open = 0;
+  /** The title theme: its clock, synth and band (`theme`, for the tests). */
+  private beat!: BeatClock;
+  private synth!: Synth;
+  theme!: Band;
+  private icons!: Phaser.GameObjects.Graphics;
 
   constructor() {
     super('title');
@@ -36,7 +48,6 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     fitCamera(this, RENDER_SCALE);
-    this.time0 = this.time.now;
     this.cameras.main.fadeIn(250);
     const cx = WIDTH / 2;
 
@@ -65,10 +76,24 @@ export class TitleScene extends Phaser.Scene {
     this.numerals = NUMERALS.map((n, k) => label(this, cx + (k - 2) * 18, 181.5, n, 6, TEXT.ink, { align: 'center' }));
     this.stageName = label(this, cx, 194, '', 6, TEXT.dim, { align: 'center' });
     this.controls = new Controls(this);
-    this.input.once('pointerdown', (p: Phaser.Input.Pointer) => p.wasTouch && this.start());
+    // The speaker toggles the sound; a touch anywhere else starts.
+    const onSpeaker = (p: Phaser.Input.Pointer) => {
+      const x = p.x / RENDER_SCALE, y = p.y / RENDER_SCALE;
+      return Math.abs(x - SPEAKER.x) < SPEAKER.w / 2 && Math.abs(y - SPEAKER.y) < SPEAKER.h / 2;
+    };
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (onSpeaker(p)) toggleMute(this);
+      else if (p.wasTouch) this.start();
+    });
+    this.icons = this.add.graphics();
+    restoreMute(this);
+    this.beat = new BeatClock(TITLE_SONG.bpm);
+    this.synth = new Synth(this);
+    this.theme = new Band(this.synth, TITLE_SONG, true);
   }
 
   private start() {
+    this.theme.quiet = true;
     this.scene.start('stage', { run: newRun(this.pick) });
   }
 
@@ -86,8 +111,12 @@ export class TitleScene extends Phaser.Scene {
     this.stageName.setText(`STAGE ${s.numeral}  ${s.name}${this.pick > 0 ? '  ·  NO HIGH SCORE' : ''}`);
   }
 
-  update(time: number) {
+  update(_time: number, deltaMs: number) {
+    this.beat.update(Math.min(deltaMs / 1000, 0.05), this.synth.running ? this.synth.now : undefined);
+    this.theme.update(this.beat);
     const inp = this.controls.read();
+    if (inp.mute) toggleMute(this);
+    speaker(this.icons.clear(), SPEAKER.x, SPEAKER.y, isMuted(), COLORS.dim);
     const verb = inp.device === 'touch' ? 'TAP' : inp.device === 'pad' ? 'PRESS A' : 'PRESS ENTER';
     this.prompt.setText(`${verb} TO START`);
     if (inp.nav) this.pick = Phaser.Math.Clamp(this.pick + inp.nav, 0, this.open);
@@ -96,8 +125,9 @@ export class TitleScene extends Phaser.Scene {
       this.start();
       return;
     }
-    // Everything bobs on Stage I's beat: the craft weaves, the band hops on alternate beats.
-    const beats = ((time - this.time0) / 1000) * (BPM / 60);
+    // Everything bobs on the theme's beat: the craft weaves, the band hops on alternate beats (still, under reduced motion).
+    if (REDUCED) return;
+    const beats = this.beat.time / this.beat.spb;
     this.craft.setY(116 + 3 * Math.sin((beats * Math.PI) / 2));
     this.band.forEach((img, i) => img.setY(166 - 2 * Math.max(0, Math.sin((beats + (i % 2)) * Math.PI))));
   }

@@ -192,6 +192,21 @@ export class Sfx {
     for (const m of this.chord()) for (const o of [24, 36]) this.tone('triangle', mf(m + o), mf(m + o), 1.6, 0.05, t + 0.9);
   }
 
+  /** Game over: the chord on a saw pad, its filter closing to nothing. */
+  gameOver() {
+    this.count('gameOver');
+    const t = this.synth.now;
+    for (const m of this.chord()) for (const d of [-10, 10]) this.synth.voice('sawtooth', mf(m + 12), mf(m + 12), 2.4, 0.05 * FX_GAIN, t, { cutoff: [3200, 90], detune: d, q: 4 });
+    this.tone('sine', mf(this.chord()[0]), mf(this.chord()[0] - 12), 2.2, 0.2, t);
+  }
+
+  /** A new high score, after the game-over stinger: the major chord climbing, bright, `delay` s from now. */
+  newHigh(delay = 0) {
+    this.count('newHigh');
+    const t = this.synth.now + delay, r = this.chord()[0];
+    [12, 16, 19, 24, 28, 31, 36].forEach((o, k) => this.tone('square', mf(r + o + 12), mf(r + o + 12), 0.5, 0.05, t + k * 0.09, [6000, 2500]));
+  }
+
   /** Walls bursting open: a noise blast falling through a filter, and a low thud. */
   burst() {
     this.count('burst');

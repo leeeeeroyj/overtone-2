@@ -16,6 +16,7 @@ export const STAGE_2: Stage = {
   song: SONG_2,
   look: LOOK,
   boss: 'RESONANCE',
+  hints: { BUILD: 'THE WALLS CLOSE IN', BOSS: 'FLY THROUGH THE GAP' },
   shape(sec) {
     if (sec.name === 'BUILD') return { amp: 3, inset: TERRAIN.inset + ((CLOSED - TERRAIN.inset) * (sec.i + 1)) / sec.len };
     if (sec.name === 'DROP' && sec.i === 0) return { ...plainShape(sec), snap: true };

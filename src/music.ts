@@ -53,6 +53,8 @@ export class Band {
   quiet = false;
   /** Every kick scheduled: the sixteenth and its audio time (the tests compare these with the beat clock). */
   readonly kicks: { step: number; at: number }[] = [];
+  /** Notes and noises scheduled, of any kind. */
+  notes = 0;
   private next = 0;
   private anchors = -1;
   /** The sixteenth being played, for the kick log. */
@@ -64,8 +66,8 @@ export class Band {
     this.mixer = {
       step: 60 / song.bpm / 4,
       chord: (bar) => chordTones(song, bar),
-      voice: (type, midi, dur, vol, at, opts) => s.voice(type, mf(midi), mf(midi), dur, vol * MUSIC_GAIN, at, opts),
-      noise: (vol, dur, filter, freq, at, q, sweepTo) => s.noise(vol * MUSIC_GAIN, dur, filter, freq, at, q, sweepTo),
+      voice: (type, midi, dur, vol, at, opts) => (this.notes++, s.voice(type, mf(midi), mf(midi), dur, vol * MUSIC_GAIN, at, opts)),
+      noise: (vol, dur, filter, freq, at, q, sweepTo) => (this.notes++, s.noise(vol * MUSIC_GAIN, dur, filter, freq, at, q, sweepTo)),
       kick: (at) => {
         s.voice('sine', 150, 42, 0.18, 0.9 * MUSIC_GAIN, at);
         this.kicks.push({ step: this.current, at });

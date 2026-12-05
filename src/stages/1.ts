@@ -15,6 +15,7 @@ export const STAGE_1: Stage = {
   song: SONG_1,
   look: MAP,
   boss: 'THE TONE',
+  hints: { BOSS: 'SHOOT THE CORE WHEN IT OPENS' },
   spawns: {
     0: [chirp(80)], 2: [chirp(150)],
     4: [chirp(110), floor('thumper')], 6: [chirp(70)], 7: [ceil('thumper')], 8: [chirp(150)],

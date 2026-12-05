@@ -1,4 +1,5 @@
 import { TERRAIN, type FoeKind, type Look } from '../config';
+import type { SectionName } from './form';
 import type { Song } from '../music';
 import type { Section } from './form';
 
@@ -35,6 +36,8 @@ export interface Stage {
   reverse?(sec: Section): boolean;
   /** Machines' step light: slots it moves per sixteenth. */
   playhead?(sec: Section): number;
+  /** A line under the section's banner as it starts, saying what's new. */
+  hints?: Partial<Record<SectionName, string>>;
 }
 
 /** Script helpers: a flyer at height y, a Chirp flock, one on the floor or the ceiling, a machine. */

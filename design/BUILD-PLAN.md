@@ -6,80 +6,48 @@ This file is the resume point. Read **Status** first.
 
 ## Status
 
-**2026-12-04: M5 (Stages II–V and their bosses) built and committed without a play checkpoint, as the user asked.**
+**2026-12-04: M6 (HUD, music and feedback) built and committed without a play checkpoint, as the user asked.**
 
 - **Done:**
-  - **Bosses on one base** (`entities/bosses/`). `Boss` holds the duet rules every boss keeps:
-    - the quiet entrance bar;
-    - three call bars, every attack warned for the half-beat before;
-    - the open rest bar, when only the core takes damage;
-    - the phrase change at the phrase after half health.
-
-    It also holds the glide, the core with its shutters, and the band's attacks (rings, needles, fan, throws, sweep, and a notched wall). Each boss gives its calls, its attacks and its body. The Tone moved onto it unchanged, and m4 still passes. The scene plays a boss's parts generically and checks `hazard()` for bodies that hurt.
-  - **5.1 Filter** (132 BPM, D minor). Through each build the cave closes a little each bar while the filter sweeps down. At the drop the walls burst open with a ring of effects, grid impulses, a shake and a new sound (`burst`).
-    - **Boss, Resonance:** a core in a resonant lens. Its call is a wall of squares with a notch that moves from wall to wall; then needles from the lens tips, and a sweep. Phrase 2 doubles the walls and adds the arpeggio's throws.
-  - **5.2 Delay** (136 BPM, F minor, echoed arpeggio). In each drop the world runs backwards. Every enemy that got past you comes back from the left, one a bar (a Chirp flock as one flock), with a few new ones. Your notes fire forward only, so the drop is the Echo's: fixed behind the craft, it fires back. Pickups drift with the world.
-    - **Boss, the Repeater:** dotted copies above and below repeat each attack a beat later; in phrase 2, a second copy repeats it two beats later, except sweeps. Nothing repeats into the rest bar.
-  - **5.3 Sequencer** (140 BPM, C minor, acid bass, sixteenth hats). Machines longer than the screen roll in along the floor: a rail on struts with a turret every 64 px. Each turret has its own slot of the bar, marked under it, and fires when the step light (a filled slot) reaches it. In the drops the light runs double.
-    - **Boss, the Playhead:** a column of eight cells with the step light running down it. Each lit cell fires its programmed shot, every other sixteenth in phrase 1 and every sixteenth in phrase 2. The column is its shield.
-  - **5.4 Master** (140 BPM, E minor). Each set piece again, smaller: the cave closes in the first build, and a machine rolls through each drop. At the drops and the boss, the key lifts to E major and the colours lift with it.
-    - **Boss, the Mixer:** four fader columns across the cave. A column comes down from the ceiling or up from the floor, dotted (harmless) for two beats, then solid (it hurts) for a beat and a half. It reaches half the cave, so there's always a way round. As it lands it plays one part from each earlier boss: the Tone's rings, Resonance's wall, the Repeater's needles and their repeat, the Playhead's throws. Phrase 2 brings two columns at once. Every column lands inside the call bars.
-  - **Run:** the waveform, its level and the Voices carry into the next stage with the score and ships; CONTINUE resets them. Clearing Stage V goes to the title.
-  - **Plumbing:**
-    - `songs/make.ts` builds songs II–V on the shared form; Stage I's song is untouched.
-    - Each stage has its own look (`Look`: grid, fill, spectrum, edge), with an optional drop look.
-    - The terrain takes a per-bar shape (height, inset, snap).
-    - Foes can fly the other way (`rev`), and turrets carry a slot (`seq`).
-    - `entities/machines.ts` holds the decks.
-    - No boss shot starts inside the rock.
+  - **6.1 HUD:** the Voices (two rings, filled for each you have) after the level pips, and a speaker beside II that toggles the sound and shows its state (waves or a cross: shape, not colour). Each stage can give a section a hint, shown under its banner as the section starts:
+    - **I, boss:** SHOOT THE CORE WHEN IT OPENS;
+    - **II, build:** THE WALLS CLOSE IN; **boss:** FLY THROUGH THE GAP;
+    - **III, drop:** WHAT GOT PAST COMES BACK · CATCH THE ECHO BEHIND YOU (this answers M5's open point); **boss:** EVERY ATTACK COMES TWICE;
+    - **IV, verse:** TURRETS FIRE AS THE LIGHT REACHES THEM; **drop:** THE LIGHT RUNS DOUBLE;
+    - **V, boss:** DOTTED COLUMNS TURN SOLID.
+  - **6.2 Music and sound:**
+    - **Title theme** (`songs/title.ts`): Stage I's chords and arpeggio at 96 BPM, a soft pad, a low root and an echoed triangle arpeggio, no drums, on the same band engine. It starts once a key or click unlocks the audio, and the title bobs on its beat. M and a speaker icon (top left) mute it there too.
+    - **Stingers:** game over (the chord on a detuned saw pad, its filter closing to nothing) and, after it, a new high score (the major chord climbing). Game over already stopped the music.
+    - **Mute fixed** (a bug since M2): Phaser's `sound.mute` getter reads the mute node's gain, which changes only when the audio thread next renders. So `toggleMute` stored the old state, and mute never survived a reload. The game now keeps its own flag (`isMuted()`), which also drives what the synth plays.
+  - **6.3 Juice:** a soft white flash when a ship or a boss is lost. Under reduced motion there's no flash and no shake, a third of the particles and streaks, and the title holds still (the chirps' beat hop and the grid's beat pulse were already off).
+  - The unused `BPM` constant is gone; the title follows its own theme's clock.
 - **Verified:**
-  - `npm run build` is clean.
-  - m1 9/9, m2 35/35, m3 43/43, pause-hi 30/30.
-  - **m4 28/28.** Its clear check now expects Stage II to start with the score carried, and leaving that stage from pause keeps the score as HI. This was changed openly: Stage I is no longer the last stage.
-  - **`node tools/m5-test.mjs . <out>` passes 39/39.** It checks:
-    - five stages with their own tempo and boss; each runs 2:00–2:30 before its boss; Sweepers 12+ bars apart; clear bars before each boss;
-    - **II:** the cave closes through the build (inset 58, gap 90+ px) and bursts open on the drop with its sound;
-    - **III:** forwards, then backwards through the drop, then forwards; six escapees back in six bars; a Chirp flock back as one flock;
-    - **IV:** the step light's slots, single and doubled; a machine of six turrets, each firing on its own slot, warned first;
-    - **V:** minor to major on the drops and the boss, and the colours with it;
-    - **every boss on a hand-driven clock:** the duet rules (quiet entrance, three call bars, an open and silent rest, every attack warned two sixteenths before and never without one, phrase 2 from the phrase after half health), shut soaking shots, the open core taking damage;
-    - **each boss's own attacks:** Resonance's moving notch; the Repeater's one-beat and two-beat copies and its silent rest; the Playhead's light, single and doubled, and its column shield; the Mixer's dotted-then-solid column, its landing parts, and a solid column costing a hit;
-    - the clear carrying score, waveform, level and Voices into Stage III; Stage V's clear going to the title; Stage V picked from the title, unable to set HI;
-    - **the chaos cap, piloted, per stage:** peaks of 14, 16, 20 and 19 enemy shots (cap 24) and at most 9 enemies (cap 10), with the boss on bar 72.
-  - **The chaos cap's measure changed: please read.** M4's probe flies no one. In it, one unshot Clapper keeps about 20 squares on screen for its whole seven-bar crossing, so any second shooter breaks the cap whatever the script does. M5's acceptance says "in a pilot run", so m5-test asserts the cap on a minimal pilot: it holds its x, follows the nearest enemy's height and fires. The unpiloted peaks are still printed beside each result (up to 27). Stage I's unpiloted check in m4 is unchanged and still passes.
-  - **Mutations:** seven; each was caught, and a no-change control stayed green:
-    - culling everything off the right (machines died as they spawned);
-    - the Repeater warning into its rest;
-    - a dotted column hurting;
-    - escapees not remembered;
-    - no burst;
-    - the Playhead's shield shrunk to its core;
-    - the weapon not carried.
-  - Screenshots looked at: the closed cave, the burst, the backwards drop, the machine, the lift, each boss shut and open, the Mixer live, the title select.
-- **Bugs found and fixed:**
-  - **Culling:** enemies past the right edge were culled, which killed a machine's queued turrets as they spawned. The fix culls only what flies or scrolls rightwards.
-  - **The Repeater:** it warned for repeats that would fall in the rest bar.
-  - **The Mixer:** its columns could land in the rest bar, and the column starting down counted as an unfired warning. Calls now mark the start; the landing is two beats later, inside the call bars.
-  - **Escaping Chirps:** each escaped Chirp would have come back as a whole flock.
-  - **Walls:** wall squares started inside the rock.
-  - **The machine deck** was invisible against the floor.
-  - **Density:** Clappers in II–V are now 6+ bars apart (the extras became Tickers), and the second drops of IV and V are lighter.
-- **Test faults, fixed openly:**
-  - Per-boss checks ran after the last boss was loaded.
-  - The boss-arrival time was read after the probe had overrun it.
-  - The shield shot was aimed outside the Playhead's column.
-  - The wall-count checks now accept 6+ squares (not exactly 10), because squares in the rock are dropped; the notch and gap checks are unchanged.
+  - `npm run build` is clean. m1 9/9, m2 35/35, m3 43/43, m4 28/28, m5 39/39, pause-hi 30/30.
+  - **m2's spectrum check** muted by setting `sound.mute` directly, which bypasses the game's mute. It now uses the game's own toggle (changed openly).
+  - **`node tools/m6-test.mjs . <out>` passes 17/17.** It checks:
+    - every one of the 26 sounds in `sfx.ts` is called from somewhere else in `src` (read from the source, so a new sound without a caller fails);
+    - the title theme starts after a key, with no drums;
+    - M mutes it and the theme stops scheduling; it stays muted after a reload; the title's speaker turns it back on;
+    - the theme stops when the stage starts;
+    - the HUD's Voices, and its speaker toggling (stored);
+    - Stage I's boss hint under its banner, and every stage having a hint;
+    - the music holding while paused;
+    - a ship lost flashing and shaking, and a kill shattering;
+    - game over stopping the music with its stinger, then the new-high-score stinger; a continued run's game over without it;
+    - **under emulated reduced motion:** the title still, no flash or shake on a ship lost, exactly a third of the particles.
+  - **Prove-It:** the mute checks were red before the fix (stored '0' while muted) and green after.
+  - **Mutations:** six; each was caught, and a no-change control stayed green: the old stale-read mute, no game-over stinger, the new-high stinger always, a flash under reduced motion, no title theme, the title bobbing under reduced motion.
+  - Screenshots looked at: the HUD with Voices and speaker, Stage I's boss hint, the title muted.
 - **Code review (five axes):**
-  - **Correctness:** walked through the reverse flip of turned and ceiling sprites, the escapee rules, pickups culled at both edges, the phrase change against pending repeats and columns, and the carried run against CONTINUE.
-  - **Readability:** a false comment about squares vanishing in the terrain was made true.
-  - **Architecture:** the boss base removed the per-boss branches from the scene; machines moved to their own module. `StageScene` is 996 lines. The pause, menu and clear flow is still the next thing to move out.
-  - **Security:** no new inputs or storage.
-  - **Performance:** 16.6 ms frames in the Mixer's phrase 2 (ledger).
-- **For the user to judge:**
-  - **Stage III's drop:** enemies come from behind, and only a rear Echo can shoot them. Nothing in the game says so yet; M6's HUD could hint it.
-  - **The bosses' looks:** the Resonance lens, the Repeater's squares, the Playhead's cells, the Mixer's desk.
-  - **The four new songs**, which no test can hear.
-- **Next:** M6, HUD, music and feedback.
+  - **Correctness:** the title's new `pointerdown` handler doesn't pile up on repeat visits (Phaser's `InputPlugin.shutdown` removes all listeners). A touch on the title's speaker should mute instead of starting; that was checked by reading, not by a test, so M7's touch test covers it.
+  - **Readability:** a stale comment on the stage select ("not built yet") was fixed.
+  - **Architecture:** the title reuses `Band` and `BeatClock`, with no second scheduler. `StageScene` grew by 7 lines.
+  - **Security:** one stored value (`overtone-2-muted`), read and written in try/catch.
+  - **Performance:** frame times unchanged (m2 16.6, m3 16.7, m5 16.7 ms).
+- **For the user to judge:** the title theme, the two stingers, the hints' wording, and whether the flash is too much.
+- **Next:** M7, touch and mobile. M7.2 needs your phone on a local network URL: that's the one question to ask.
+
+**M5 (2026-12-04):** committed as `5f18417` without a play checkpoint (as asked): Stages II–V with their set pieces and four bosses on a shared `Boss` base, the weapon carried between stages. m5-test (39 checks, the chaos cap on a pilot run). Left for the user to judge: Stage III's rear-Echo drop, the bosses' looks, the four songs.
 
 **M4 (2026-12-04):** committed as `a5344c1` after the user played it ("the boss fight was fun"): Stage I's script and form, the Tone, the run structure, pause and high score. m4-test (27 checks) and pause-hi-test (30).
 
@@ -117,7 +85,7 @@ Next: on the user's go-ahead, milestone 1.
 2. `git status` and `git config user.email` (must be the leeeeeroyj noreply address); `ls .git/hooks/pre-commit .git/hooks/pre-push`.
 3. Load only what the current milestone needs: its section below, the files it names, and the copy-map rows it uses.
 4. The concept sheet's script is the reference for the pilot, the fire table, the spring grid and pixel shatter. Read it instead of re-deriving them.
-5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1–5 and `node tools/pause-hi-test.mjs . <out>` (each starts its own dev server on its own port, beside any running one). Dev hooks: `?arena` (the roster on a loop), `?boss` (two bars before the boss).
+5. Baseline: `npm run build`, then `node tools/mN-test.mjs . <out>` for N = 1–6 and `node tools/pause-hi-test.mjs . <out>` (each starts its own dev server on its own port, beside any running one). Dev hooks: `?arena` (the roster on a loop), `?boss` (two bars before the boss).
 
 ---
 
@@ -834,3 +802,10 @@ None open. The review questions were answered on 2026-12-04 (Decisions).
   - **code-review-and-quality:** reading the diff found the flock bug, the false terrain comment and the scene's size. The 1× screenshots found the invisible machine deck.
   - **source-driven-development:** added nothing. M5 used no Phaser or Web Audio call beyond those already checked.
   - **context-engineering:** this Status entry; M4's was condensed to its commit.
+- **M6 (2026-12-04):**
+  - **test-driven-development** (Prove-It) carried the mute bug: the m6 check went red with the stored value disagreeing, and stayed red until the root cause was fixed.
+  - **source-driven-development** found that root cause in Phaser 4.2.1's own source: `WebAudioSoundManager`'s `mute` getter reads `masterMuteNode.gain.value`, which only changes when the audio thread renders. Also checked: `Camera.flash`, `flashEffect` and `shakeEffect.isRunning` in the installed types, and `InputPlugin.shutdown` removing listeners.
+  - **debugging-and-error-recovery:** reproduced the stale read in a scratch session (`mute` true, stored '0') before touching the code. Two other red runs were test faults: a guessed sound count, and a test profile keeping storage between runs.
+  - **incremental-implementation:** the slices were sounds, title, HUD, juice, then the test. Each typechecked before the next; the test came last.
+  - **code-review-and-quality:** mutations, and a read of the diff for listener leaks and stale comments.
+  - **context-engineering:** this Status entry; M5's was condensed to its commit.

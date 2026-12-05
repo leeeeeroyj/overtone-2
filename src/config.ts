@@ -49,8 +49,6 @@ export const FACING: Partial<Record<SpriteKey, { angle?: number; flipY?: boolean
   stepper: { angle: -90 },
 };
 
-/** Stage I's tempo, beats per minute. */
-export const BPM = 128;
 
 /** Seconds either side of a beat in which a charge release at tier 2+ is resonant. */
 export const RESONANT_WINDOW = 0.09;

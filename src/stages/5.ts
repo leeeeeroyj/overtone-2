@@ -17,6 +17,7 @@ export const STAGE_5: Stage = {
   look: LOOK,
   dropLook: LIFT,
   boss: 'THE MIXER',
+  hints: { BOSS: 'DOTTED COLUMNS TURN SOLID' },
   shape(sec) {
     if (sec.name === 'BUILD' && sec.len === 8) return { amp: 3, inset: 16 + (28 * (sec.i + 1)) / sec.len };
     if (sec.name === 'DROP' && sec.i === 0) return { ...plainShape(sec), snap: true };

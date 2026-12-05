@@ -189,10 +189,11 @@ await shot('3-stage');
 // ---- The spectrum: bars on the floor that follow the sound actually playing. ----
 const bars = await run(`const l = s.spectrum.levels; return { max: Math.max(...l), up: l.filter((v) => v > 0.05).length, n: l.length };`);
 check('the spectrum stands up with the music', bars.max > 0.2 && bars.up >= 5, JSON.stringify(bars));
-await run(`s.sound.mute = true;`);
+const toggle = () => evaluate(`import('/src/synth.ts').then((m) => m.toggleMute(${S}))`); // the game's own mute (M)
+await toggle();
 await sleep(1500);
 const hushed = await run(`return Math.max(...s.spectrum.levels);`);
-await run(`s.sound.mute = false;`);
+await toggle();
 check('  and falls flat when the sound is muted', hushed < 0.02, String(hushed));
 await sleep(1000);
 // Every segment and cap sits inside the floor or the ceiling, never in the playing field; and both have some.

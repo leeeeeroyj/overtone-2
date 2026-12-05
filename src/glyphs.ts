@@ -22,3 +22,15 @@ function shape(wave: Wave): Pt[] {
       return Array.from({ length: 13 }, (_, i) => ({ x: -4 + (i / 12) * 8, y: -2.5 * Math.sin((i / 12) * Math.PI * 2) }));
   }
 }
+
+/** The speaker: a cone, with two sound waves when on, or a cross when muted (shape, not colour). */
+export function speaker(g: Phaser.GameObjects.Graphics, x: number, y: number, muted: boolean, color: number, k = 1) {
+  g.fillStyle(color, 1).fillRect(x - 4 * k, y - 1.5 * k, 2 * k, 3 * k).fillTriangle(x - 2 * k, y - 1.5 * k, x + 1 * k, y - 4 * k, x - 2 * k, y + 1.5 * k);
+  g.fillTriangle(x - 2 * k, y + 1.5 * k, x + 1 * k, y - 4 * k, x + 1 * k, y + 4 * k);
+  g.lineStyle(0.8 * k, color, 1);
+  if (muted) {
+    g.lineBetween(x + 2.5 * k, y - 2 * k, x + 5.5 * k, y + 2 * k).lineBetween(x + 2.5 * k, y + 2 * k, x + 5.5 * k, y - 2 * k);
+    return;
+  }
+  for (const r of [3, 5.5]) g.beginPath().arc(x + 1 * k, y, r * k, -0.7, 0.7).strokePath();
+}

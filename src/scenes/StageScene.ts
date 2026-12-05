@@ -23,7 +23,7 @@ import { STAGES } from '../stages';
 import { ARENA, ARENA_BARS } from '../stages/arena';
 import { formBars, sectionAt, type Section } from '../stages/form';
 import { plainShape, type Spawn, type Stage } from '../stages/stage';
-import { restoreMute, Synth, toggleMute } from '../synth';
+import { isMuted, restoreMute, Synth, toggleMute } from '../synth';
 import { Spectrum } from '../spectrum';
 import { Terrain } from '../terrain';
 import { touchControls } from '../touch';
@@ -48,6 +48,9 @@ export interface HudState {
   wave: Wave;
   level: number;
   voices: number;
+  /** The section's hint, if the stage gives one, and whether the sound is off. */
+  hint: string;
+  muted: boolean;
   arena: boolean;
   paused: boolean;
   device: Device;
@@ -240,6 +243,7 @@ export class StageScene extends Phaser.Scene {
       score: this.score, hi: Math.max(this.hi, this.eligible() ? this.score : 0), ships: this.ships,
       section: sec.name === 'BOSS' ? this.stage.boss : sec.name, sectionBar: sec.i, sectionLen: sec.len,
       beatInBar: ((this.beat.beat % 4) + 4) % 4, over: this.over, wave: this.wave, level: this.level, voices: this.voices, arena: this.arena,
+      hint: this.stage.hints?.[sec.name] ?? '', muted: isMuted(),
       paused: this.paused, device: this.device, choice: this.choice, ready: this.over && this.time.now > this.overAt, newHi: this.newHi,
       eligible: this.eligible(), boss: b && !b.dead ? { name: this.stage.boss, health: Math.max(0, b.hp / b.maxHp), open: b.open } : undefined,
       clear: this.clearT >= CLEAR.boom ? { stage: `STAGE ${this.stage.numeral} CLEAR`, lines: this.clearLines } : undefined,
@@ -576,6 +580,7 @@ export class StageScene extends Phaser.Scene {
     }
     // A ship: the craft shatters, and you're back on the spot with the Echo, blinking.
     this.sfx.death();
+    this.effects.flash(0.15);
     this.effects.shake(3, 0.5);
     this.effects.shatter('player', c.x, c.y, { angle: PLAYER_ANGLE });
     this.effects.ring(c.x, c.y, 2, 110, 0.7);
@@ -600,6 +605,8 @@ export class StageScene extends Phaser.Scene {
     this.overAt = this.time.now + PLAY.gameOver * 1000;
     this.band.quiet = true;
     this.newHi = this.eligible() && saveHi(this.score);
+    this.sfx.gameOver();
+    if (this.newHi) this.sfx.newHigh(1.6);
     touchControls.show(false);
     this.craftImg.setVisible(false);
     this.echoImg.setVisible(false);
@@ -667,6 +674,7 @@ export class StageScene extends Phaser.Scene {
     const b = this.boss!, c = this.craft;
     b.dead = true;
     b.destroy();
+    this.effects.flash(0.25);
     const pts = BOSS.pts * (resonant ? 2 : 1);
     this.addScore(pts);
     this.clearLines = [`${this.stage.boss}  ${pts.toLocaleString('en')}${resonant ? '  RESONANT' : ''}`];

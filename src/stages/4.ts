@@ -14,6 +14,7 @@ export const STAGE_4: Stage = {
   song: SONG_4,
   look: LOOK,
   boss: 'THE PLAYHEAD',
+  hints: { VERSE: 'TURRETS FIRE AS THE LIGHT REACHES THEM', DROP: 'THE LIGHT RUNS DOUBLE' },
   playhead: (sec) => (sec.name === 'DROP' ? 2 : 1),
   spawns: {
     0: [chirp(90)], 2: [chirp(140)],
