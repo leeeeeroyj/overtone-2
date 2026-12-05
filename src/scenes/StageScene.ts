@@ -26,7 +26,7 @@ import { ARENA, ARENA_BARS } from '../stages/arena';
 import { formBars, sectionAt, type Section } from '../stages/form';
 import { plainShape, type Spawn, type Stage } from '../stages/stage';
 import { isMuted, restoreMute, Synth, toggleMute } from '../synth';
-import { Spectrum } from '../spectrum';
+import { SongAnalyser, Spectrum } from '../spectrum';
 import { Terrain } from '../terrain';
 import { touchControls } from '../touch';
 import { fitCamera, REDUCED } from '../view';
@@ -228,7 +228,8 @@ export class StageScene extends Phaser.Scene {
     this.controls = this.attract === undefined ? new Controls(this) : new Pilot(this);
     this.terrain = new Terrain();
     this.grid = new SpringGrid();
-    this.spectrum = new Spectrum(this.synth.analyser);
+    // Attract mode makes no sound, so its spectrum follows the song's notes instead of an analyser.
+    this.spectrum = new Spectrum(this.attract === undefined ? this.synth.analyser : new SongAnalyser(song, this.beat, () => this.band.quiet));
     this.effects = new Effects(this);
     const g = (depth: number, add = false) => {
       const x = this.add.graphics().setDepth(depth);

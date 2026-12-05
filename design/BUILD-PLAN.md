@@ -40,7 +40,6 @@ This file is the resume point. Read **Status** first.
   - **The mid-screen section hint** is 12 px (10.3 CSS px at 844×390).
   - **The Echo-loose label** can be clipped by a Mixer fader column.
   - **A real-phone play (7.2)** is still to do.
-  - **Attract mode shows no spectrum:** it makes no AudioContext (Arcadia's rule), and the bars read the live analyser. So Arcadia's TV, its still and its loop show flat floors. The README hero was restaged with the music playing, so it shows. Whether attract should fake the bars is the user's call.
 
 **M8 (2026-12-04):** committed as `8fa41b5`. Attract mode (`?attract`, `?attract&seed=<n>`) plays silent demos with `src/pilot.ts`, and attract-test passes 14/14. Its heap check takes the floor of six samples, because one sample against one failed with no leak. The pilot probe it enabled found criterion 4 failing in boss fights (resolved in M9).
 
@@ -774,6 +773,12 @@ There's no push or deploy until the user enables GitHub. The runbook's milestone
     - no deploy keys, webhooks, Actions secrets or variables.
   - **C5:** licence detected as MIT, holder leeeeeroyj.
   - **C8:** Arcadia `cce6cdf` (entry, Michroma, still from seed 3, 8 s loop from the live build with seed 3). Its deploy succeeded. Checked locally: desktop runs `../overtone-2/?attract` in the TV with no errors, and a touch phone plays the loop.
+- **2026-12-05: Attract mode's spectrum** (user: "update it in arcadia too").
+  - Attract mode makes no AudioContext, so the analyser-driven bars were flat on Arcadia's TV.
+  - `SongAnalyser` (`spectrum.ts`) now stands in for the analyser in attract mode only. It plays the song's sixteenths through a mixer that only notes what was asked for, and reports each sound's energy per bar: tones with their partials, falling `GHOST.slope` dB an octave, and noise with its biquad's 12 dB an octave.
+  - **Calibrated side by side with the real spectrum** (Stage IV), at `GHOST = { gain: 0.06, slope: 24 }`. Mean bar height, low/mid/high, real vs stand-in: verse 0.64/0.54/0.34 vs 0.69/0.49/0.33; build 0.57/0.55/0.39 vs 0.67/0.57/0.42; drop 0.66/0.56/0.47 vs 0.69/0.57/0.55. The intro reads sparser (no kick-click hiss), but demos start at drops and bosses.
+  - It costs 0.14–0.18 ms a frame.
+  - v1 never had this problem: its spectrum was a sine-shaped fake pulsed by the beat, with no audio behind it.
 - **2026-12-05: Criterion 4 for bosses** (user). The pilot probe found every boss's phrase 2 over 24 shots (peaks 25–36), and the Tone, whose fight the user called fun at M4, peaks at 29. The user chose: bosses may peak at 30 but spend no more than 2 s over 24 per fight. The stages keep 24. The outliers are thinned: Playhead (36, 10.7 s over), the Repeater (31, 3.0 s) and Stage IV's turret drop (25).
 
 ### Performance ledger

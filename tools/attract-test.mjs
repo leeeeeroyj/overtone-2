@@ -109,6 +109,14 @@ check('6. heap at 60 s within 10 % of 10 s', growth <= 0.1, `${(heap10 / 1e6).to
 // This game's own: hiding the tab doesn't pause a demo (nothing would ever unpause it; input is off, so this is the
 // only way in besides turning a phone upright), and a demo ends on its wall-clock limit (the boss clears and game
 // overs that also end demos would otherwise hide a broken limit).
+// The spectrum in the floor and ceiling follows the song though nothing plays: the most bars up over a second.
+let bars = { max: 0, up: 0 };
+for (let k = 0; k < 10; k++) {
+  const b = await evaluate(`(() => { const l = ${S}.spectrum.levels; return { max: Math.max(...l), up: l.filter((v) => v > 0.05).length }; })()`);
+  bars = { max: Math.max(bars.max, b.max), up: Math.max(bars.up, b.up) };
+  await sleep(100);
+}
+check('the spectrum stands up with the song, silently', bars.max > 0.2 && bars.up >= 5, JSON.stringify(bars));
 const hid = await evaluate(`(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
   document.dispatchEvent(new Event('visibilitychange')); const p = ${S}.paused; delete document.hidden; return p; })()`);
 check('hiding the tab doesn\'t pause a demo', hid === false);

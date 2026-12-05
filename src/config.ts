@@ -222,6 +222,13 @@ export const TERRAIN = {
 export const SPECTRUM = { fft: 8192, pitch: 8, lo: 50, hi: 5000, tilt: 0.045, height: 40, seg: 2, fall: 1.6, hold: 0.35, alpha: 0.45 };
 
 /**
+ * Attract mode's stand-in spectrum (no audio): each note the song asks for spreads into neighbouring bars, falling
+ * `slope` dB an octave as a real analyser's does, scaled by `gain`. Tuned against the real spectrum, side by side, in
+ * Stage IV's verse, build and drop (BUILD-PLAN Decisions).
+ */
+export const GHOST = { gain: 0.06, slope: 24 };
+
+/**
  * The map's colours, kept off the shots' (enemy pink-red, player pale cyan) and stepped in lightness, dark to bright:
  * grid, fill, spectrum, edge. The spectrum runs violet (bass) to blue to teal (treble). None of it carries information.
  */
